@@ -29,6 +29,8 @@ for x in (TOOLS/'practice-install.log').read_text(encoding='utf-8-sig').splitlin
     key=x.split()[0]
     expected.add(key if key.startswith('gml_') else 'gml_'+key)
 if changes!=expected: raise SystemExit('Unexpected change or missing hook: '+str(changes^expected))
-if set(after)-set(before)!={'gml_GlobalScript_vsp_practice','gml_GlobalScript_vsp_performance'}: raise SystemExit('Unexpected additional roots')
+new_roots={'gml_GlobalScript_vsp_practice','gml_GlobalScript_vsp_performance',
+           'gml_GlobalScript_vsp_lane_keys','gml_Object_o_options2025_Draw_64'}
+if set(after)-set(before)!=new_roots: raise SystemExit('Unexpected additional roots: '+str((set(after)-set(before))^new_roots))
 print('Identical assets. Changed',len(changes),'original entries, all accounted for. Unchanged',len(before)-len(changes))
 print(assets.decode('utf-8-sig').strip())

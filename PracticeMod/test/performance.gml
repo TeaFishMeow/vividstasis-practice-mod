@@ -3,6 +3,10 @@ function vsp_test_options() {
     vsp_test_reset_inputs();
     global.vsptest_counter++;
     var _t=global.vsptest_counter;
+    if (string_pos("keys",global.vsptest_case)==1) {
+        vsp_test_keys_options(_t);
+        return;
+    }
     if (_t==1) {
         var _count=array_length(global.system_options);
         vsp_perf_install();
@@ -46,7 +50,7 @@ function vsp_test_options() {
     }
 }
 function vsp_test_options_draw() {
-    if (global.vsptest_counter==69) draw_sprite_stretched(bg_tk_ginza,0,1,1,8,8);
+    if (global.vsptest_case=="settings-normal" && global.vsptest_counter==69) draw_sprite_stretched(bg_tk_ginza,0,1,1,8,8);
 }
 
 // In an isolated menu, let the actual shader owner create, present, and clean up.

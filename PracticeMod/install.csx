@@ -2,11 +2,21 @@ if (Data.GeneralInfo.BytecodeVersion!=17 || Data.Code.Count!=22033 || Data.Sound
     throw new Exception("Unexpected game build. Do not mix mods or install over a newer data.win.");
 Import("vsp_practice","menu.gml","transport.gml","hud.gml","ime_guard.gml");
 Import("vsp_performance","performance.gml");
+Import("vsp_lane_keys","lane_keys.gml");
 var pages=Data.TextureGroupInfo.Single(g=>g.Name.Content=="default").TexturePages;
 if (pages.Count!=78 || pages.Where((p,i)=>Data.EmbeddedTextures.IndexOf(p.Resource)!=i+1).Any())
     throw new Exception("Unexpected Default texture group layout");
 After("Object_obj_pre_init_Create_0","vsp_start_ime_guard");
+After("Object_obj_pre_init_Create_0","vsp_keys_install");
 After("Object_obj_pre_init_Create_0","vsp_perf_install");
+After("Object_o_options2025_Create_0","vsp_keys_init");
+Before("Object_o_options2025_Step_0","vsp_keys_step",true);
+// The stock list uses three overlapping viewports. Draw the editor once on
+// the GUI layer without changing the cameras, clipping or selected option.
+if (Data.Code.ByName("gml_Object_o_options2025_Draw_64")!=null)
+    throw new Exception("Unexpected existing settings GUI event");
+var keyGui=Data.GameObjects.RequireByName("o_options2025").EventHandlerFor(EventType.Draw, EventSubtypeDraw.DrawGUI, Data);
+keyGui.Append(Run("vsp_keys_draw"));
 Route("Object_obj_resource_loader_Create_0","texturegroup_get_textures","vsp_prefetch_pages",1);
 After("Object_o_songselect_newconfirm_Create_0","vsp_menu_create");
 After("Object_o_songselect_newconfirm_Other_10","vsp_menu_loaded");

@@ -29,7 +29,7 @@ event_user(0);
 qaCompile.QueueReplace("gml_Object_initiategame_Create_0",init);
 qaCompile.QueueReplace("gml_Object_initiategame_Step_0","exit;");
 qaCompile.QueueReplace("gml_Object_obj_presence_Create_0","instance_destroy();");
-qaCompile.QueueReplace("gml_GlobalScript_vsp_test",string.Join("\n",new[]{"boot","driver","controls","performance"}.Select(n=>File.ReadAllText(Path.Combine(root,"test",n+".gml")))));
+qaCompile.QueueReplace("gml_GlobalScript_vsp_test",string.Join("\n",new[]{"boot","driver","controls","performance","keys"}.Select(n=>File.ReadAllText(Path.Combine(root,"test",n+".gml")))));
 qaCompile.Import();
 Before("Object_obj_pre_init_Create_0","vsp_test_before_boot",true);
 Route("Object_obj_pre_init_Create_0","gml_Script_vsp_start_ime_guard","vsp_test_ime",1);
@@ -49,9 +49,17 @@ if (Data.Code.ByName("gml_GlobalScript_vsp_practice")!=null) {
     if(!File.ReadAllText(Path.GetFullPath(".tools/qa/raw-input.flag")).Equals("raw")) foreach (var rule in new[]{("device_mouse_x_to_gui","vsp_test_mouse_x"),("device_mouse_y_to_gui","vsp_test_mouse_y"),("window_has_focus","vsp_test_focus"),
                   ("mouse_check_button","vsp_test_held"),("mouse_check_button_pressed","vsp_test_click"),
                   ("keyboard_check_pressed","vsp_test_press"),("keyboard_check","vsp_test_modifier")}) {
-        foreach (var ins in Entry("GlobalScript_vsp_practice").Instructions)
+        foreach (var script in new[]{"GlobalScript_vsp_practice","GlobalScript_vsp_lane_keys"})
+        foreach (var ins in Entry(script).Instructions)
             if(ins.Kind==Op.Call && ins.ValueFunction.Name.Content==rule.Item1) ins.ValueFunction=Fn(rule.Item2);
     }
+}
+if(!File.ReadAllText(Path.GetFullPath(".tools/qa/raw-input.flag")).Equals("raw")) {
+    // Preserve the game's real lane, menu and bumper routing. Only substitute
+    // physical keyboard state for deterministic tests of the new editor.
+    Route("GlobalScript_input_handler","keyboard_check_pressed","vsp_test_physical_press",1);
+    Route("GlobalScript_input_handler","keyboard_check","vsp_test_physical_hold",1);
+    Route("GlobalScript_input_handler","keyboard_check_released","vsp_test_physical_release",1);
 }
 foreach(var entry in Data.Code.Where(c=>c.ParentEntry==null && c.Name.Content!="gml_GlobalScript_vsp_test")) {
     foreach (var ins in entry.Instructions.Where(i=>i.Kind==Op.Call)) {

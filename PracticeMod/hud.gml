@@ -74,12 +74,16 @@ function vsp_click(_x,_y,_shift,_ctrl,_right) {
     if (_x>=267) vsp_clear_selection();
 }
 
-function vsp_key(_key) {
+function vsp_key_free(_key) {
     // A user's custom lane/pause/retry binding always takes priority.
-    return keyboard_check_pressed(_key) && _key!=global.l1in && _key!=global.l6in
+    return _key!=global.l1in && _key!=global.l6in
         && _key!=global.l2in && _key!=global.l3in
         && _key!=global.l4in && _key!=global.l5in && _key!=global.menu_cancel
         && (!global.op_quick_restart || _key!=global.quick_restart_key);
+}
+
+function vsp_key(_key) {
+    return keyboard_check_pressed(_key) && vsp_key_free(_key);
 }
 
 // True means a transport action already placed the clock for this frame.
@@ -92,6 +96,13 @@ function vsp_controls(_menu) {
     var _shift=keyboard_check(vk_shift);
     var _ctrl=keyboard_check(vk_control);
     var _increment=_shift ? 25 : 5;
+    // The transport panel stays usable even with Space and both arrows
+    // assigned to lanes. Never steal a preview release or a menu click.
+    if (!_menu && vsp_drag==undefined && _mx>=2 && _mx<110 && _my>=45 && _my<69 && mouse_check_button_pressed(mb_left)) {
+        if (_my<57) vsp_toggle_pause();
+        else vsp_manual_seek(max(0,cpos)+(_mx<56 ? -5 : 5));
+        return true;
+    }
     if (_ctrl && vsp_key(67)) vsp_clear_selection();
     if (mouse_check_button_pressed(mb_right)) vsp_click(_mx,_my,_shift,_ctrl,true);
     else if (vsp_drag==undefined && mouse_check_button_pressed(mb_left)) vsp_click(_mx,_my,_shift,_ctrl,false);
@@ -204,8 +215,12 @@ function vsp_hud() {
             vsp_label(5,108,46,"PREVIEW  "+vsp_stamp(cpos),_amber);
             vsp_label(5,108,57,_menu && !vsp_drag.moved ? "DRAG TO PLAY" : "RELEASE TO PLAY",_white);
         } else {
-            vsp_label(5,108,46,global.paused ? "SPACE  RESUME" : "SPACE  PAUSE",global.paused ? _amber : _white);
-            vsp_label(5,108,57,"LEFT / RIGHT  5s",_white);
+            var _point=_mx>=2 && _mx<110 && _my>=45 && _my<69;
+            var _pause=vsp_key_free(32) ? "SPACE" : "CLICK";
+            vsp_label(5,108,46,_pause+(global.paused ? "  RESUME" : "  PAUSE"),_point && _my<57 ? _mint : (global.paused ? _amber : _white));
+            var _seek=_point && _my>=57;
+            vsp_label(5,54,57,vsp_key_free(37) ? "Left -5s" : "< -5s",_seek && _mx<56 ? _mint : _white);
+            vsp_label(57,108,57,vsp_key_free(39) ? "Right +5s" : "+5s >",_seek && _mx>=56 ? _mint : _white);
         }
     }
     draw_set_alpha(0.83);

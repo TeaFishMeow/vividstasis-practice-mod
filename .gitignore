@@ -17,7 +17,7 @@ ver
 
 # Local build and QA output
 .tools/
-PracticeMod/__pycache__/
+__pycache__/
 PracticeMod/test/output/
 PracticeMod/test/*.log
 PracticeMod/test/*.json

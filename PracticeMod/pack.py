@@ -44,7 +44,8 @@ def pack():
     DELTA.write_bytes(zlib.compress(mask,9))
     practice_hash=file_hash(CANDIDATE)
     meta=dict(version=(BASE/'ver').read_text().strip(),original=file_hash(ORIGINAL),
-              practice=practice_hash,delta=file_hash(DELTA),sections=layout)
+              practice=practice_hash,delta=file_hash(DELTA),
+              ime_guard=file_hash(DELTA.with_name("ime_guard.ps1")),sections=layout)
     # An upgrade must recognize the release we just superseded. Repacking
     # identical bytes must not discard that upgrade path or trust a live file.
     if previous.get('original')==meta['original'] and previous.get('version')==meta['version']:

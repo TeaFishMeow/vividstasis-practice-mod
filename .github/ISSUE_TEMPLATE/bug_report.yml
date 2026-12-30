@@ -21,6 +21,7 @@ body:
     attributes:
       label: Mode
       options:
+        - Lane Keys
         - Practice Mode
         - Normal mode
         - Optimization Mode

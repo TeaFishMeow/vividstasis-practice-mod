@@ -10,6 +10,7 @@ $log=Join-Path $base ("run-" + $Case + "-" + [DateTime]::Now.ToString('HHmmssfff
 [IO.File]::WriteAllText((Join-Path $base 'testcase.txt'),$Case,[Text.Encoding]::ASCII)
 $start = Start-Process -FilePath $exe -WindowStyle Hidden -WorkingDirectory $base -ArgumentList @('-game',('"' + $win + '"'),'-output',('"' + $log + '"'),'-inawindow','-vsptest',$Case) -PassThru
 Write-Output ("QA pid " + $start.Id+"  "+$log)
+if ($Case -eq 'keys-native') { & (Join-Path $PSScriptRoot 'native-keys.ps1') -Runner $start -LogFile $log }
 $timer=[Diagnostics.Stopwatch]::StartNew()
 $samples=New-Object 'System.Collections.Generic.List[string]'
 $samples.Add("ms,private_bytes,working_set,cpu_ms")

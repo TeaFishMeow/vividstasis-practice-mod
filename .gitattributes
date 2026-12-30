@@ -1,5 +1,6 @@
 * text=auto eol=lf
 *.cmd text eol=crlf
 *.ps1 text eol=crlf
+PracticeMod/ime_guard.ps1 text eol=lf
 *.png binary
 PracticeMod/practice.delta binary

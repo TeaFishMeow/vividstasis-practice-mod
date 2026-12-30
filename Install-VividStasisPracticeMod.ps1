@@ -16,12 +16,17 @@ $PackageRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 $ModRoot = Join-Path $PackageRoot 'PracticeMod'
 $ManifestPath = Join-Path $ModRoot 'version.json'
 $DeltaPath = Join-Path $ModRoot 'practice.delta'
+$ImeSource = Join-Path $ModRoot 'ime_guard.ps1'
 $ChunkSize = 4MB
 $Manifest = Get-Content -Raw -LiteralPath $ManifestPath | ConvertFrom-Json
 
+if (-not ('VividStasisPatchRuntime' -as [type])) {
 Add-Type -TypeDefinition @'
 using System;
 public static class VividStasisPatchRuntime {
+    public static void Commit(string temp, string current) {
+        System.IO.File.Replace(temp, current, null);
+    }
     public static void Xor(byte[] oldBytes, byte[] mask, byte[] output) {
         if (mask.Length != output.Length)
             throw new ArgumentException("Invalid patch block");
@@ -30,16 +35,25 @@ public static class VividStasisPatchRuntime {
     }
 }
 '@
+}
 
 function Get-FileSha256([string]$Path) {
     $sha = [System.Security.Cryptography.SHA256]::Create()
     $stream = [System.IO.File]::OpenRead($Path)
-    try { return ([BitConverter]::ToString($sha.ComputeHash($stream))).Replace('-', '').ToLowerInvariant() }
+    try {
+        $chunk = New-Object byte[] $ChunkSize
+        while (($count = $stream.Read($chunk, 0, $chunk.Length)) -gt 0) {
+            [void]$sha.TransformBlock($chunk, 0, $count, $null, 0)
+            if (-not $NoGui) { [System.Windows.Forms.Application]::DoEvents() }
+        }
+        [void]$sha.TransformFinalBlock($chunk, 0, 0)
+        return ([BitConverter]::ToString($sha.Hash)).Replace('-', '').ToLowerInvariant()
+    }
     finally { $stream.Dispose(); $sha.Dispose() }
 }
 
 function Read-ExactBytes([System.IO.Stream]$Stream, [int]$Count) {
-    if ($Count -eq 0) { return [byte[]]@() }
+    if ($Count -eq 0) { return ,([byte[]]@()) }
     $buffer = New-Object byte[] $Count
     $offset = 0
     while ($offset -lt $Count) {
@@ -47,18 +61,19 @@ function Read-ExactBytes([System.IO.Stream]$Stream, [int]$Count) {
         if ($read -le 0) { throw 'The source data.win ended unexpectedly.' }
         $offset += $read
     }
-    return $buffer
+    return ,$buffer
 }
 
 function Copy-ExactBytes([System.IO.Stream]$SourceStream, [System.IO.Stream]$TargetStream, [long]$Count) {
     $buffer = New-Object byte[] $ChunkSize
     $remaining = $Count
     while ($remaining -gt 0) {
-        $want = [int][Math]::Min($buffer.Length, $remaining)
+        $want = [int][Math]::Min([long]$buffer.Length, $remaining)
         $read = $SourceStream.Read($buffer, 0, $want)
         if ($read -le 0) { throw 'The source data.win ended unexpectedly.' }
         $TargetStream.Write($buffer, 0, $read)
         $remaining -= $read
+        if (-not $NoGui) { [System.Windows.Forms.Application]::DoEvents() }
     }
 }
 
@@ -69,7 +84,7 @@ function Expand-Zlib([byte[]]$Compressed) {
     $compressedStream = New-Object System.IO.MemoryStream(,$raw)
     $deflate = New-Object System.IO.Compression.DeflateStream($compressedStream, ([System.IO.Compression.CompressionMode]::Decompress))
     $output = New-Object System.IO.MemoryStream
-    try { $deflate.CopyTo($output); return $output.ToArray() }
+    try { $deflate.CopyTo($output); return ,($output.ToArray()) }
     finally { $deflate.Dispose(); $compressedStream.Dispose(); $output.Dispose() }
 }
 
@@ -77,13 +92,14 @@ function Render-PracticeData([string]$OriginalPath, [string]$OutputPath) {
     $diff = Expand-Zlib ([System.IO.File]::ReadAllBytes($DeltaPath))
     $diffOffset = 0L
     $sourceStream = [System.IO.File]::OpenRead($OriginalPath)
-    $targetStream = [System.IO.File]::Create($OutputPath)
+    $targetStream = $null
     try {
+        $targetStream = [System.IO.File]::Open($OutputPath, 'CreateNew', 'Write', 'None')
         foreach ($section in $Manifest.sections) {
             $oldSize = [int]$section[0]
             $newSize = [int]$section[1]
             $sameSize = [long]$section[2]
-            if ($oldSize -lt 0 -or $newSize -lt 0 -or $sameSize -lt 0 -or $newSize -gt 12000000) {
+            if ($oldSize -lt 0 -or $oldSize -gt 12000000 -or $newSize -lt 0 -or $sameSize -lt 0 -or $sameSize -gt 3000000000L -or $newSize -gt 12000000) {
                 throw 'The patch manifest contains an invalid section.'
             }
             $oldBytes = Read-ExactBytes $sourceStream $oldSize
@@ -98,126 +114,211 @@ function Render-PracticeData([string]$OriginalPath, [string]$OutputPath) {
         }
         if ($sourceStream.ReadByte() -ne -1 -or $diffOffset -ne $diff.Length) { throw 'The patch contains unused data.' }
     }
-    finally { $sourceStream.Dispose(); $targetStream.Dispose() }
+    finally { $sourceStream.Dispose(); if ($targetStream) { $targetStream.Dispose() } }
 }
 
 function Get-SteamLibraryRoots {
-    $roots = New-Object System.Collections.Generic.List[string]
-    $programFiles32 = (Get-Item -LiteralPath 'Env:ProgramFiles(x86)' -ErrorAction SilentlyContinue).Value
-    foreach ($candidate in @(
-        $(if ($programFiles32) { Join-Path $programFiles32 'Steam' }),
-        $(if ($env:ProgramFiles) { Join-Path $env:ProgramFiles 'Steam' }),
-        $(if ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA 'Steam' })
-    )) {
-        if ($candidate -and (Test-Path -LiteralPath $candidate)) { $roots.Add($candidate) }
+    $roots = New-Object 'System.Collections.Generic.List[string]'
+    foreach ($regPath in @('HKCU:\Software\Valve\Steam', 'HKLM:\SOFTWARE\WOW6432Node\Valve\Steam', 'HKLM:\SOFTWARE\Valve\Steam')) {
+        $values = Get-ItemProperty -LiteralPath $regPath -ErrorAction SilentlyContinue
+        if (-not $values) { continue }
+        foreach ($property in 'SteamPath', 'InstallPath') {
+            $item = $values.PSObject.Properties[$property]
+            if ($item -and $item.Value) { $roots.Add($item.Value) }
+        }
     }
-    foreach ($regPath in @('HKCU:SoftwareValveSteam', 'HKLM:SOFTWAREWOW6432NodeValveSteam', 'HKLM:SOFTWAREValveSteam')) {
-        try {
-            $install = (Get-ItemProperty -LiteralPath $regPath -ErrorAction Stop).SteamPath
-            if ($install -and (Test-Path -LiteralPath $install)) { $roots.Add($install) }
-        } catch { }
+    foreach ($prefix in @([Environment]::GetEnvironmentVariable('ProgramFiles(x86)'), $env:ProgramFiles, $env:LOCALAPPDATA)) {
+        if ($prefix) { $roots.Add((Join-Path $prefix 'Steam')) }
     }
-    return @($roots | Select-Object -Unique)
+    $roots | Where-Object { [IO.Directory]::Exists($_) } | ForEach-Object { [IO.Path]::GetFullPath($_) } | Select-Object -Unique
 }
 
 function Get-GameCandidates {
-    $candidates = New-Object System.Collections.Generic.List[string]
+    $candidates = New-Object 'System.Collections.Generic.List[string]'
     foreach ($steamRoot in Get-SteamLibraryRoots) {
-        $libraryFile = Join-Path $steamRoot 'steamappslibraryfolders.vdf'
-        $libraryRoots = New-Object System.Collections.Generic.List[string]
-        $libraryRoots.Add($steamRoot)
-        if (Test-Path -LiteralPath $libraryFile) {
-            foreach ($line in Get-Content -LiteralPath $libraryFile) {
-                if ($line -match '"path"s+"([^"]+)"') {
-                    $libraryRoots.Add(($Matches[1] -replace '\\', '\'))
+        $libraries = New-Object 'System.Collections.Generic.List[string]'
+        $libraries.Add($steamRoot)
+        $libraryFile = Join-Path $steamRoot 'steamapps\libraryfolders.vdf'
+        if ([IO.File]::Exists($libraryFile)) {
+            foreach ($line in (Get-Content -LiteralPath $libraryFile -Encoding UTF8 -ErrorAction SilentlyContinue)) {
+                if ($line -match '^\s*"(?:path|[0-9]+)"\s+"([A-Za-z]:[\\/][^"]*)"') {
+                    $libraries.Add($Matches[1].Replace('\\','\'))
                 }
             }
         }
-        foreach ($library in ($libraryRoots | Select-Object -Unique)) {
-            $game = Join-Path $library 'steamappscommonividstasis'
-            if (Test-Path -LiteralPath (Join-Path $game 'data.win')) { $candidates.Add($game) }
+        foreach ($library in $libraries) {
+            if (-not [IO.Directory]::Exists($library)) { continue }
+            $game = [IO.Path]::Combine($library, 'steamapps\common\vividstasis')
+            if ([IO.File]::Exists((Join-Path $game 'data.win')) -and [IO.File]::Exists((Join-Path $game 'VIVIDSTASIS.exe'))) {
+                $candidates.Add([IO.Path]::GetFullPath($game))
+            }
         }
     }
-    return @($candidates | Select-Object -Unique)
+    $candidates | Sort-Object -Unique
 }
 
 function Resolve-GamePathFromText([string]$Text) {
     if (-not $Text) { throw 'Select the vivid/stasis installation folder first.' }
-    $resolved = (Resolve-Path -LiteralPath $Text).Path
-    if (-not (Test-Path -LiteralPath (Join-Path $resolved 'data.win'))) { throw 'The selected folder does not contain data.win.' }
+    $resolved = (Resolve-Path -LiteralPath $Text.Trim().Trim('"')).ProviderPath
+    foreach ($name in 'data.win','VIVIDSTASIS.exe') {
+        if (-not [IO.File]::Exists((Join-Path $resolved $name))) { throw "The selected folder does not contain $name." }
+    }
     return $resolved
+}
+
+function Assert-GameClosed {
+    if (Get-Process -Name 'VIVIDSTASIS' -ErrorAction SilentlyContinue) {
+        throw 'Close vivid/stasis before installing or restoring files.'
+    }
+}
+
+function Copy-VerifiedOriginal([string]$Source, [string]$Path) {
+    $inputFile = [IO.File]::OpenRead($Source)
+    $outputFile = $null
+    try {
+        $outputFile = [IO.File]::Open($Path, 'CreateNew', 'Write', 'None')
+        Copy-ExactBytes $inputFile $outputFile $inputFile.Length
+        $outputFile.Flush($true)
+    } finally {
+        if ($outputFile) { $outputFile.Dispose() }
+        $inputFile.Dispose()
+    }
+    if ((Get-FileSha256 $Path) -ne $Manifest.original) { throw 'Original file failed verification.' }
 }
 
 function Invoke-Operation([string]$Operation, [string]$SelectedGame, [scriptblock]$Log) {
     $game = Resolve-GamePathFromText $SelectedGame
     $current = Join-Path $game 'data.win'
     $backup = Join-Path $game 'data.win.original.bak'
-    $temp = Join-Path $game ('.vividstasis-practice-{0}.tmp' -f ([Guid]::NewGuid().ToString('N')))
+    $helperRoot = Join-Path $game 'PracticeMod'
+    $helper = Join-Path $helperRoot 'ime_guard.ps1'
+    $receipt = Join-Path $helperRoot '.vsp-ime-owner'
+    $temp = Join-Path $game ('.vividstasis-practice-{0}.tmp' -f [Guid]::NewGuid().ToString('N'))
+    $createdHelper = $false
+    $createdReceipt = $false
+    $committed = $false
     try {
         & $Log "Game folder: $game"
         & $Log "Supported game build: $($Manifest.version)"
+        if ($Operation -ne 'Verify') { Assert-GameClosed }
+        if ($Operation -ne 'Uninstall') {
+            & $Log 'Checking the downloaded patch and IME helper...'
+            if ((Get-FileSha256 $DeltaPath) -ne $Manifest.delta) { throw 'Patch checksum mismatch. Download the release ZIP again.' }
+            if ((Get-FileSha256 $ImeSource) -ne $Manifest.ime_guard) { throw 'IME helper checksum mismatch. Download the release ZIP again.' }
+        }
         & $Log 'Checking current data.win...'
         $currentHash = Get-FileSha256 $current
-        if (-not (Test-Path -LiteralPath $backup)) {
-            if ($currentHash -ne $Manifest.original) { throw 'The current data.win is not the supported original build.' }
-            & $Log 'Creating a verified original backup...'
-            $backupTemp = "$backup.tmp"
-            Copy-Item -LiteralPath $current -Destination $backupTemp -Force
-            if ((Get-FileSha256 $backupTemp) -ne $Manifest.original) { Remove-Item -LiteralPath $backupTemp -Force; throw 'The original backup failed verification.' }
-            Move-Item -LiteralPath $backupTemp -Destination $backup -Force
+        if ($currentHash -eq $Manifest.original) { $state = 'original' }
+        elseif ($currentHash -eq $Manifest.practice) { $state = 'current mod' }
+        elseif ($currentHash -eq $Manifest.legacy_practice) { $state = 'previous mod' }
+        else { throw 'Unknown data.win. Check the Steam build and other mods. No files were changed.' }
+        & $Log "Detected $state."
+        $hasBackup = Test-Path -LiteralPath $backup
+        if ($hasBackup) {
+            & $Log 'Verifying the backup...'
+            if ((Get-FileSha256 $backup) -ne $Manifest.original) { throw 'data.win.original.bak failed verification. Keep it separate and verify game files in Steam.' }
+        } elseif ($state -ne 'original') {
+            throw 'The original backup is missing. Verify game files in Steam before installing again.'
         }
-        if ((Get-FileSha256 $backup) -ne $Manifest.original) { throw 'data.win.original.bak failed verification.' }
+        $helperExists = Test-Path -LiteralPath $helper
+        $receiptExists = Test-Path -LiteralPath $receipt
+        $owned = $receiptExists -and [IO.File]::Exists($receipt) -and (Get-Item -LiteralPath $receipt).Length -eq 64 -and [IO.File]::ReadAllText($receipt) -ceq $Manifest.ime_guard
+        $helperOK = $helperExists -and [IO.File]::Exists($helper) -and (Get-FileSha256 $helper) -eq $Manifest.ime_guard
         if ($Operation -eq 'Verify') {
-            if ($currentHash -ne $Manifest.original -and $currentHash -ne $Manifest.practice -and $currentHash -ne $Manifest.legacy_practice) {
-                throw 'The current data.win is not the original or a known practice build.'
-            }
-            & $Log 'Verification passed.'
-            return 'Verification passed.'
+            if ($state -eq 'current mod' -and -not $helperOK) { throw 'The installed IME helper is missing or changed. Check PracticeMod\ime_guard.ps1 and run Install / Update.' }
+            return "Verification passed ($state). No files were changed."
         }
         if ($Operation -eq 'Uninstall') {
-            if ($currentHash -eq $Manifest.original) { return 'The original game file is already active.' }
-            if ($currentHash -ne $Manifest.practice -and $currentHash -ne $Manifest.legacy_practice) {
-                throw 'The current data.win is not a known build. No file was changed.'
+            if ($state -ne 'original') {
+                & $Log 'Preparing a verified original data.win...'
+                Copy-VerifiedOriginal $backup $temp
+                Assert-GameClosed
+                if ((Get-FileSha256 $current) -ne $currentHash) { throw 'The game changed during restore. Try again.' }
+                [VividStasisPatchRuntime]::Commit($temp, $current)
             }
-            & $Log 'Restoring the verified original data.win...'
-            Copy-Item -LiteralPath $backup -Destination $temp -Force
-            if ((Get-FileSha256 $temp) -ne $Manifest.original) { throw 'The restore file failed verification.' }
-            Move-Item -LiteralPath $temp -Destination $current -Force
-            return 'Original data.win restored. Start the game again.'
+            if ($owned -and $helperOK -and (Get-FileSha256 $helper) -eq $Manifest.ime_guard) {
+                Remove-Item -LiteralPath $helper
+                Remove-Item -LiteralPath $receipt
+            } elseif ($helperExists) {
+                & $Log 'Kept the pre-existing or modified IME helper.'
+            }
+            return 'Original game active. The verified backup and your key settings are retained.'
         }
-        if ($currentHash -eq $Manifest.practice) { return 'The practice mod is already installed.' }
-        if ($currentHash -ne $Manifest.original) { throw 'The current data.win is not the supported original build. No file was changed.' }
-        & $Log 'Applying the patch. This can take a few minutes...'
-        Render-PracticeData $backup $temp
-        & $Log 'Verifying the generated data.win...'
-        if ((Get-FileSha256 $temp) -ne $Manifest.practice) { throw 'The generated file failed verification. No file was changed.' }
-        Move-Item -LiteralPath $temp -Destination $current -Force
-        return 'Installation complete. Start the game and choose Practice Mode in the song settings.'
-    }
-    finally {
+        if ($Operation -ne 'Install') { throw 'Unsupported operation.' }
+        if ($helperExists -and -not $helperOK) { throw 'A different PracticeMod\ime_guard.ps1 exists. Move it aside before installing.' }
+        if (-not $helperExists -and $receiptExists -and -not $owned) { throw 'Unrecognized IME helper receipt. Check the PracticeMod folder.' }
+        if (-not $hasBackup) {
+            & $Log 'Creating a verified backup of the original game...'
+            Copy-VerifiedOriginal $current $temp
+            [IO.File]::Move($temp, $backup)
+        }
+        if ($state -ne 'current mod') {
+            & $Log 'Building the new mod from the verified original...'
+            Render-PracticeData $backup $temp
+            & $Log 'Verifying generated data.win...'
+            if ((Get-FileSha256 $temp) -ne $Manifest.practice) { throw 'The generated file failed verification. The active data.win is unchanged.' }
+        }
+        if ($state -eq 'current mod' -and $helperOK) { return 'This version is already installed.' }
+        & $Log 'Checking for concurrent game updates...'
+        if ((Get-FileSha256 $current) -ne $currentHash) { throw 'The game changed during installation. Try again.' }
+        Assert-GameClosed
+        if (-not $helperExists) {
+            & $Log 'Installing the IME window helper...'
+            [void][IO.Directory]::CreateDirectory($helperRoot)
+            [IO.File]::Copy($ImeSource, $helper, $false)
+            $createdHelper = $true
+            if ((Get-FileSha256 $helper) -ne $Manifest.ime_guard) { throw 'IME helper copy failed verification.' }
+            if (-not $owned) {
+                $marker = [IO.File]::Open($receipt, 'CreateNew', 'Write', 'None')
+                $createdReceipt = $true
+                try { $marker.Write([Text.Encoding]::ASCII.GetBytes($Manifest.ime_guard), 0, 64) }
+                finally { $marker.Dispose() }
+            }
+        }
+        if ($state -ne 'current mod') { [VividStasisPatchRuntime]::Commit($temp, $current) }
+        $committed = $true
+        return 'Installation complete. Set your keys in Settings > Gameplay > Lane Keys. Practice Mode is in song setup.'
+    } finally {
         if (Test-Path -LiteralPath $temp) { Remove-Item -LiteralPath $temp -Force -ErrorAction SilentlyContinue }
+        if (-not $committed) {
+            if ($createdReceipt) { Remove-Item -LiteralPath $receipt -ErrorAction SilentlyContinue }
+            if ($createdHelper) { Remove-Item -LiteralPath $helper -ErrorAction SilentlyContinue }
+        }
     }
 }
 
 function Show-Installer {
+    [System.Windows.Forms.Application]::EnableVisualStyles()
     $form = New-Object System.Windows.Forms.Form
-    $form.Text = 'vivid/stasis Practice Mod'
+    $form.Text = 'vivid/stasis Practice Mod 1.1.0'
     $form.StartPosition = 'CenterScreen'
+    $form.Font = New-Object System.Drawing.Font('Segoe UI', 9)
+    $form.BackColor = [Drawing.Color]::FromArgb(246,245,251)
+    $form.AutoScaleMode = 'Dpi'
+    $form.AutoScaleDimensions = New-Object Drawing.SizeF(96,96)
     $form.Size = New-Object System.Drawing.Size(760, 540)
     $form.MinimumSize = New-Object System.Drawing.Size(760, 540)
 
+    $banner = New-Object System.Windows.Forms.Panel
+    $banner.BackColor = [Drawing.Color]::FromArgb(32,24,51)
+    $banner.Dock = 'Top'
+    $banner.Height = 80
+    $form.Controls.Add($banner)
+
     $title = New-Object System.Windows.Forms.Label
-    $title.Text = 'vivid/stasis Practice Mode and Performance Mod'
+    $title.Text = 'vivid/stasis    Practice Mode + Lane Keys'
     $title.Font = New-Object System.Drawing.Font('Segoe UI', 16, [System.Drawing.FontStyle]::Bold)
-    $title.Location = New-Object System.Drawing.Point(24, 18)
+    $title.ForeColor = [Drawing.Color]::White
+    $title.Location = New-Object System.Drawing.Point(22, 10)
     $title.AutoSize = $true
-    $form.Controls.Add($title)
+    $banner.Controls.Add($title)
 
     $version = New-Object System.Windows.Forms.Label
     $version.Text = "Supported game build: $($Manifest.version)"
-    $version.Location = New-Object System.Drawing.Point(26, 54)
+    $version.ForeColor = [Drawing.Color]::FromArgb(100,243,212)
+    $version.Location = New-Object System.Drawing.Point(26, 47)
     $version.AutoSize = $true
-    $form.Controls.Add($version)
+    $banner.Controls.Add($version)
 
     $pathLabel = New-Object System.Windows.Forms.Label
     $pathLabel.Text = 'Game folder'
@@ -250,7 +351,7 @@ function Show-Installer {
     $form.Controls.Add($candidateBox)
 
     $info = New-Object System.Windows.Forms.Label
-    $info.Text = 'The installer creates a verified backup and never touches game saves.'
+    $info.Text = 'Close the game first. Install / Update keeps your original backup, scores and settings.'
     $info.Location = New-Object System.Drawing.Point(26, 184)
     $info.AutoSize = $true
     $form.Controls.Add($info)
@@ -262,6 +363,8 @@ function Show-Installer {
     $logBox.ScrollBars = 'Vertical'
     $logBox.ReadOnly = $true
     $logBox.BackColor = [System.Drawing.Color]::White
+    $logBox.ForeColor = [Drawing.Color]::FromArgb(49,41,68)
+    $logBox.Text = "Install / Update adds Lane Keys to the Gameplay tab and Practice Mode to song setup." + [Environment]::NewLine + "Verify Files checks the package and game files without changing them." + [Environment]::NewLine + "Restore Original keeps the backup and your keyboard layout."
     $form.Controls.Add($logBox)
 
     $progress = New-Object System.Windows.Forms.ProgressBar
@@ -273,9 +376,14 @@ function Show-Installer {
     $form.Controls.Add($progress)
 
     $install = New-Object System.Windows.Forms.Button
-    $install.Text = 'Install Practice Mod'
+    $install.Text = 'Install / Update'
     $install.Location = New-Object System.Drawing.Point(26, 452)
     $install.Size = New-Object System.Drawing.Size(170, 35)
+    $install.BackColor = [Drawing.Color]::FromArgb(100,243,212)
+    $install.ForeColor = [Drawing.Color]::FromArgb(27,18,45)
+    $install.FlatStyle = 'Flat'
+    $install.FlatAppearance.BorderSize = 0
+    $install.Font = New-Object System.Drawing.Font('Segoe UI', 9, [Drawing.FontStyle]::Bold)
     $form.Controls.Add($install)
 
     $restore = New-Object System.Windows.Forms.Button
@@ -295,6 +403,13 @@ function Show-Installer {
     $exit.Location = New-Object System.Drawing.Point(597, 452)
     $exit.Size = New-Object System.Drawing.Size(120, 35)
     $form.Controls.Add($exit)
+    $pathBox.Anchor = $candidateBox.Anchor = 'Top, Left, Right'
+    $browse.Anchor = 'Top, Right'
+    $logBox.Anchor = 'Top, Bottom, Left, Right'
+    $install.Anchor = $restore.Anchor = $verify.Anchor = 'Bottom, Left'
+    $progress.Anchor = 'Bottom, Left, Right'
+    $exit.Anchor = 'Bottom, Right'
+    $form.Add_FormClosing({ param($sender,$eventArgs) if ($progress.Visible) { $eventArgs.Cancel = $true } })
 
     $writeLog = {
         param([string]$Message)
@@ -308,12 +423,11 @@ function Show-Installer {
         $candidateBox.Items.Clear()
         foreach ($candidate in Get-GameCandidates) { [void]$candidateBox.Items.Add($candidate) }
         if ($candidateBox.Items.Count -gt 0) {
-            $candidateBox.SelectedIndex = 0
-            if (-not $pathBox.Text) { $pathBox.Text = [string]$candidateBox.SelectedItem }
+            if (-not $pathBox.Text) { $candidateBox.SelectedIndex = 0 }
         }
     }
     $candidateBox.Add_SelectedIndexChanged({ if ($candidateBox.SelectedItem) { $pathBox.Text = [string]$candidateBox.SelectedItem } })
-    $detect.Add_Click({ & $refreshCandidates; if ($candidateBox.Items.Count -eq 0) { [System.Windows.Forms.MessageBox]::Show('Steam did not reveal a vivid/stasis folder. Use Browse instead.', 'Game not found') | Out-Null } })
+    $detect.Add_Click({ & $refreshCandidates; if ($candidateBox.Items.Count -gt 0) { $candidateBox.SelectedIndex = 0 } else { [System.Windows.Forms.MessageBox]::Show('Steam did not reveal a vivid/stasis folder. Use Browse instead.', 'Game not found') | Out-Null } })
     $browse.Add_Click({
         $dialog = New-Object System.Windows.Forms.FolderBrowserDialog
         $dialog.Description = 'Select the folder that contains VIVIDSTASIS.exe and data.win.'
@@ -325,11 +439,15 @@ function Show-Installer {
         param([string]$Operation)
         try {
             $selected = Resolve-GamePathFromText $pathBox.Text
-            if (-not (Test-Path -LiteralPath (Join-Path $selected 'VIVIDSTASIS.exe'))) { throw 'The selected folder does not contain VIVIDSTASIS.exe.' }
-            if ([System.Windows.Forms.MessageBox]::Show('Close vivid/stasis before continuing. Continue now?', 'Confirm', 'YesNo', 'Warning') -ne 'Yes') { return }
+            if ($Operation -ne 'Verify') {
+                $actionText = if ($Operation -eq 'Install') { 'Install or update the mod' } else { 'Restore the original game' }
+                $prompt = "$actionText in this folder?" + [Environment]::NewLine + $selected + [Environment]::NewLine + 'Close the game and pause any Steam updates first.'
+                if ([System.Windows.Forms.MessageBox]::Show($form, $prompt, 'Confirm', 'YesNo', 'Question') -ne 'Yes') { return }
+            }
+            $exit.Enabled = $false; $pathBox.Enabled = $false; $candidateBox.Enabled = $false
             $install.Enabled = $false; $restore.Enabled = $false; $verify.Enabled = $false; $browse.Enabled = $false; $detect.Enabled = $false; $progress.Visible = $true
             $logBox.Clear()
-            $result = Invoke-Operation $Operation $pathBox.Text $writeLog
+            $result = Invoke-Operation $Operation $selected $writeLog
             & $writeLog $result
             [System.Windows.Forms.MessageBox]::Show($result, 'vivid/stasis Practice Mod', 'OK', 'Information') | Out-Null
         }
@@ -338,6 +456,7 @@ function Show-Installer {
             [System.Windows.Forms.MessageBox]::Show($_.Exception.Message, 'Installation stopped', 'OK', 'Error') | Out-Null
         }
         finally {
+            $exit.Enabled = $true; $pathBox.Enabled = $true; $candidateBox.Enabled = $true
             $install.Enabled = $true; $restore.Enabled = $true; $verify.Enabled = $true; $browse.Enabled = $true; $detect.Enabled = $true; $progress.Visible = $false
         }
     }
@@ -346,13 +465,12 @@ function Show-Installer {
     $verify.Add_Click({ & $run 'Verify' })
     $exit.Add_Click({ $form.Close() })
     $form.Add_Shown({ & $refreshCandidates })
-    if ($Mode -eq 'Install') { $form.Add_Shown({ & $run 'Install' }) }
-    if ($Mode -eq 'Uninstall') { $form.Add_Shown({ & $run 'Uninstall' }) }
-    if ($Mode -eq 'Verify') { $form.Add_Shown({ & $run 'Verify' }) }
+    if ($Mode -ne 'Menu') { $form.Add_Shown({ if ($pathBox.Text) { & $run $Mode } }) }
     [void]$form.ShowDialog()
     $form.Dispose()
 }
 
+if ($MyInvocation.InvocationName -eq '.' -and $NoGui -and $Mode -eq 'Menu') { return }
 if ($NoGui) {
     if ($Mode -eq 'Menu') { throw 'NoGui requires Mode Install, Uninstall, or Verify.' }
     $consoleLog = { param([string]$Message) Write-Host $Message }

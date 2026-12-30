@@ -40,6 +40,16 @@ ini_write_real("config","bgparticles",string_pos("none",_qa_case)>0 ? 0 : 1);
 ini_write_real("config","gameplay_glow",1);
 ini_write_real("config","particles",0);
 ini_write_real("config","optimization_mode",global.vsptest_mode);
+ini_write_real("config","quick_restart",1);
+if (_qa_case!="keys-reload") {
+    var _defaults=[83,68,74,75];
+    for (var _i=0;_i<4;_i++) ini_write_real("bindings","lane"+string(_i+1),_defaults[_i]);
+}
+ini_write_real("bindings","mconf",13);
+ini_write_real("bindings","mcanc",27);
+ini_write_real("bindings","restart",82);
+ini_write_real("bindings","lslide",160);
+ini_write_real("bindings","rslide",161);
 ini_write_real("config","vsptest_cookie",get_timer());
 ini_close();
 ini_open("system");
@@ -80,6 +90,8 @@ global.vsptest_writes=0;
 global.vsptest_watch=false;
 global.vsptest_input=-1;
 global.vsptest_keycode=-1;
+global.vsptest_chord=-1;
+global.vsptest_released=-1;
 global.vsptest_mod=-1;
 global.vsptest_mouse=[0,0,0];
 global.vsptest_saved_speed=global.op_note_speed;
@@ -87,7 +99,7 @@ global.vsptest_saved_mirror=global.op_mirror;
 global.vsptest_song=-1;
 if (string_pos("gm",global.vsptest_case)>0) global.op_use_gamemaker_audio=true;
 if (string_pos("font",global.vsptest_case)>0) {
-    global.op_legacy_font=(global.vsptest_case=="font1") ? 1 : 2;
+    global.op_legacy_font=(string_pos("font1",global.vsptest_case)>0) ? 1 : 2;
     set_default_fonts();
 }
 show_debug_message("VSP QA case "+global.vsptest_case+" gm="+string(global.op_use_gamemaker_audio));

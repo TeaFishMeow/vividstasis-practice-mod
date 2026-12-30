@@ -1,4 +1,4 @@
-﻿function vsp_test_assert(_pass,_name) {
+function vsp_test_assert(_pass,_name) {
     if (!_pass) {
         show_debug_message("VSP QA FAIL "+_name);
         game_end();
@@ -32,9 +32,18 @@ function vsp_test_achievement(_k) {
     vsp_test_audit("steam",_k);
     return false;
 }
-function vsp_test_key(_k) {return global.vsptest_input==_k;}
-function vsp_test_press(_k) {return global.vsptest_keycode==_k;}
-function vsp_test_modifier(_k) {return global.vsptest_mod==_k;}
+function vsp_test_key(_k) {
+    return global.vsptest_input==_k || (string_pos("keys",global.vsptest_case)==1 && input_keyboard_check(0,_k));
+}
+function vsp_test_press(_k) {
+    if (global.vsptest_case=="keys-native") return keyboard_check_pressed(_k);
+    if (_k==vk_anykey) return global.vsptest_keycode>=0;
+    return global.vsptest_keycode==_k || global.vsptest_chord==_k;
+}
+function vsp_test_modifier(_k) {
+    if (global.vsptest_case=="keys-native") return keyboard_check(_k);
+    return global.vsptest_mod==_k;
+}
 function vsp_test_focus() {return global.vsptest_focused;}
 function vsp_test_mouse_x(_dev) {return global.vsptest_mouse[0]*display_get_gui_width()/320;}
 function vsp_test_mouse_y(_dev) {return global.vsptest_mouse[1]*display_get_gui_height()/180;}
@@ -44,6 +53,8 @@ function vsp_test_reset_inputs() {
     global.vsptest_focused=true;
     global.vsptest_input=-1;
     global.vsptest_keycode=-1;
+    global.vsptest_chord=-1;
+    global.vsptest_released=-1;
     global.vsptest_mod=-1;
     global.vsptest_mouse=[0,0,0];
 }
@@ -60,7 +71,7 @@ function vsp_test_enter() {
     global.is_horizon_course=false;
     global.is_ver3=true;
     global.still_in_prologue=false;
-    if (global.vsptest_case=="settings-normal") {
+    if (global.vsptest_case=="settings-normal" || string_pos("keys",global.vsptest_case)==1) {
         room_goto(scene_options);
         return;
     }
@@ -180,6 +191,7 @@ function vsp_test_play() {
     vsp_test_reset_inputs();
     var _t=global.vsptest_play;
     var _s=global.vsp_session;
+    if (_t==1 && string_pos("keys",global.vsptest_case)==1) vsp_test_lane_inputs();
     if (_t==3) {
         vsp_test_pages("play");
         show_debug_message("VSP QA draw surface="+string(surface_get_width(application_surface))+"x"+string(surface_get_height(application_surface))+" gui="+string(display_get_gui_width())+"x"+string(display_get_gui_height())+" window="+string(window_get_width())+"x"+string(window_get_height())+" glow="+string(surface_exists(obj_optimized_glow_141.surf_1))+"/"+string(surface_exists(obj_optimized_glow_256.surf_1)));
@@ -219,6 +231,10 @@ function vsp_test_play() {
     }
     if (string_pos("controls",global.vsptest_case)>0) {
         vsp_test_controls(_t);
+        return;
+    }
+    if (string_pos("keys",global.vsptest_case)==1) {
+        vsp_test_keys_transport(_t);
         return;
     }
     if (string_pos("dense",global.vsptest_case)>0 || string_pos("raw",global.vsptest_case)>0) {

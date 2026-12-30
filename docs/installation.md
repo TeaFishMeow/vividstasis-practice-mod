@@ -1,25 +1,33 @@
-# Installation guide
+# Windows installation and recovery
 
-## Recommended method
+The supported Steam game build is **6.2.2.2 [F3D3B703]**. The installer uses Windows PowerShell 5.1, Windows Forms and the .NET Framework. No Python, mod loader or separate runtime download is needed. Allow about 6 GB free on the game drive for the original backup and temporary build.
 
-Download the ZIP from GitHub Releases and extract it to a temporary folder. Double-click `Install-Mod.cmd` to open the graphical installer.
+## Install or update
 
-The installer searches the Steam installation registry and `libraryfolders.vdf`. It also has a `Browse...` button for portable Steam libraries or custom paths.
+1. Close vivid/stasis and wait for any Steam downloads or verification to finish.
+2. From [Releases](https://github.com/TeaFishMeow/vividstasis-practice-mod/releases/latest) download the named `vividstasis-practice-mod-v1.1.0.zip` and the matching `.sha256` file. The source archives are for developers.
+3. Check the hash below, then extract the ZIP to a separate folder and double-click **Install-Mod.cmd**.
+4. Check the automatically selected Steam installation. **Detect Steam** scans the Steam registry and `steamapps\libraryfolders.vdf`. Use the dropdown or **Browse...** to choose the folder containing both `VIVIDSTASIS.exe` and `data.win`.
+5. Choose **Install / Update**. The installer recognizes the original build, v1.0.0 and v1.1.0. It rebuilds from the verified original even when upgrading. Keep `data.win.original.bak` for future upgrades and restores.
+6. Launch from Steam. Open **Settings → Gameplay → Lane Keys** to set your layout. Look for **Practice Mode** in single-player song setup. See [controls](controls.md).
 
-The selected folder must contain both `VIVIDSTASIS.exe` and `data.win`. The installer verifies the supported build before changing anything. It creates `data.win.original.bak` only after the original hash matches the release manifest.
+## Check the download
 
-## What gets changed
+Run this in the directory containing the ZIP and compare the result with the value in its `.sha256` file.
 
-Only the game's `data.win` is replaced. The original file is retained as `data.win.original.bak`. The installer does not install a DLL, inject a process, change Steam launch options, or touch save files.
+```powershell
+Get-FileHash -Algorithm SHA256 -LiteralPath .\vividstasis-practice-mod-v1.1.0.zip
+```
 
-## Recovery
+The scripts are unsigned. Use only downloads you trust. The launchers set the PowerShell execution policy for their own process. They do not change the system policy.
 
-Use `Uninstall-Mod.cmd` to restore the verified original file. Steam file verification can also restore the original game files. After Steam updates the game, use the Release that matches the new supported version.
+## Files and recovery
 
-## Manual verification
+**Verify Files** or `Verify-Mod.cmd` checks package files, the active game build and any existing backup without creating files in the game directory. On v1.1.0 it also checks the installed IME helper.
 
-Use `Verify-Mod.cmd` or the `Verify Files` button. The check accepts the original build, the current practice build, and the recorded previous practice build.
+- The installer creates a verified `data.win.original.bak` on the first installation, then replaces `data.win` only after checking the generated file. It places `PracticeMod\ime_guard.ps1` and a small ownership receipt in the game folder when necessary. A different pre-existing helper stops installation.
+- **Restore Original** or `Uninstall-Mod.cmd` restores the original archive and retains the backup. It removes only an unchanged helper installed by this installer. It never edits game saves or your keyboard settings. To restore SDJK, choose **Reset → Apply** before uninstalling.
+- If the backup is missing or damaged, move any invalid backup aside and verify the game files through Steam. Steam will restore the currently available game version. If that version differs, wait for a compatible release. Do not rename a patched archive to stand in for a backup.
+- For an unknown `data.win`, check the game build and other installed mods. Avoid stacking multiple data archive replacements. Close the game and pause updates before retrying.
 
-## PowerShell policy
-
-The included CMD launchers call PowerShell with `-ExecutionPolicy Bypass` for this process only. No policy is changed permanently. The installer uses Windows PowerShell and the .NET Framework classes already present on supported Windows installations.
+The IME helper runs while the game is open and targets the game window. If the system blocks PowerShell or the game directory is read-only, the installer or helper may be unavailable on that device.

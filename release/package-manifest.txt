@@ -1,8 +1,19 @@
-The player ZIP contains only these categories of files.
-
-- GUI PowerShell installer and CMD launchers
-- README and notice files
-- PracticeMod/practice.delta
-- PracticeMod/version.json
-
-It excludes the original data.win, the game executable, DLLs, audio, charts, movies, textures, and save data.
+README-FIRST.txt
+README.md
+CHANGELOG.md
+LICENSE
+NOTICE.md
+Install-Mod.cmd
+Uninstall-Mod.cmd
+Verify-Mod.cmd
+Install-VividStasisPracticeMod.ps1
+Uninstall-VividStasisPracticeMod.ps1
+Verify-VividStasisPracticeMod.ps1
+PracticeMod/practice.delta
+PracticeMod/version.json
+PracticeMod/ime_guard.ps1
+PracticeMod/preview/lane-keys.png
+PracticeMod/preview/lane-dfjk.png
+docs/installation.md
+docs/controls.md
+docs/technical-notes.md

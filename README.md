@@ -1,133 +1,80 @@
-# vivid/stasis Practice Mode Mod
+# vivid/stasis Practice Mod
 
-一个面向 vivid/stasis 的非官方练习模式与性能优化补丁。
+**Windows · Steam 6.2.2.2 [F3D3B703] · v1.1.0**
 
-本项目为拥有 Steam 版游戏的玩家提供一个可回滚的 Windows 安装包。安装器会检查游戏版本和 `data.win` 的 SHA-256，创建原版备份，再应用版本锁定的差异补丁。游戏存档保持在原来的位置，补丁不会读取或修改存档。
+[下载 Windows 安装包](https://github.com/TeaFishMeow/vividstasis-practice-mod/releases/download/v1.1.0/vividstasis-practice-mod-v1.1.0.zip) · [查看所有版本](https://github.com/TeaFishMeow/vividstasis-practice-mod/releases) · [English guide](docs/installation.md) · [反馈问题](https://github.com/TeaFishMeow/vividstasis-practice-mod/issues)
 
-> 本项目与 vivid/stasis 原作者、发行商和 Steam 没有隶属关系。你需要合法拥有游戏本体。仓库和 Release 都不包含游戏本体、EXE、DLL、音乐、谱面、视频或存档。
+练一段难谱，换一套顺手的键位。这个非官方 Mod 在游戏内加入四轨改键、不计分练习、变速和区间循环，还提供三档性能设置和 Windows 输入法窗口兼容脚本。
 
-## 功能
+## 三步安装或升级
 
-- 关卡设置栏中的 Practice Mode 开关
-- 练习模式显示 `NO SCORE`
-- 练习过程中不写入分数、最高分、成就、解锁、个人进度或货币
-- 游戏内实时调整倍速，范围为 `0.25x` 到 `2.00x`
-- 点击进度条跳转
-- 拖动进度条时实时预览音符下落情况
-- 松手后从预览位置开始播放
-- `Shift + 拖动` 设置 A-B 循环区间
-- `Shift + 单击` 依次设置 A 点和 B 点
-- 左右方向键以 5 秒为单位快退或快进
-- `Space` 暂停或继续
-- 在暂停菜单中继续使用练习控制
-- 修复 Windows 拼音候选框导致游戏窗口异常缩小的问题
-- `Optimization Mode` 提供 Off、Balanced 和 Maximum 三档
-- 原版 `data.win` 自动备份与校验
-- 安装失败或检测到未知文件时停止替换
-- 图形化安装器，无需 Python
+1. 退出游戏，解压上方的 `vividstasis-practice-mod-v1.1.0.zip`。双击 `Install-Mod.cmd`，无需安装 Python。
+2. 核对自动检测到的 Steam 目录。也可以用 `Browse...` 选择同时包含 `VIVIDSTASIS.exe` 和 `data.win` 的目录。
+3. 点击 **Install / Update**。完成后从 Steam 正常启动游戏。已装 v1.0.0 且保留原版备份的玩家可以直接升级。
 
-## 下载与安装
+首次安装建议预留 6 GB 空间，用于保留原版备份并生成临时文件。请使用 Release 附件，核对同页的 `.sha256`。安装包未做代码签名。只在确认来源和校验值后运行。
 
-打开 [Releases](../../releases) 页面，下载最新的 `vividstasis-practice-mod-<version>.zip`。
+## 在设置里改四轨键位
 
-1. 关闭游戏。
-2. 将 ZIP 解压到任意目录。
-3. 双击 `Install-Mod.cmd`。
-4. 安装器会自动寻找 Steam 游戏目录。没有找到时点击 `Browse...` 手动选择包含 `VIVIDSTASIS.exe` 和 `data.win` 的目录。
-5. 点击 `Install Practice Mod`，确认游戏已经关闭。
-6. 启动游戏，在关卡进入前的调整栏中找到 `Practice Mode` 并选择 `ON / NO SCORE`。
+打开 **Settings → Gameplay → Lane Keys**，这是 Gameplay 第一行。在默认的 Video / Performance 页按两次 `E`，再按两次 `Enter`，即可依次录入四个键。
 
-Windows 可能会显示 SmartScreen 提示。请确认文件来自本项目的 GitHub Release，再选择 `More info` 和 `Run anyway`。安装包也提供 `Verify-Mod.cmd` 用于校验当前状态。
+![游戏内的四轨键位面板，初始焦点在 Set all](PracticeMod/preview/lane-keys.png)
 
-## 卸载与恢复
-
-双击 `Uninstall-Mod.cmd`，或者在图形安装器中点击 `Restore Original`。恢复过程使用安装时创建并校验过的 `data.win.original.bak`。
-
-Steam 更新游戏后，建议先运行 Steam 的文件验证，再重新安装对应版本的 Release。安装器遇到版本哈希不匹配时会停止，不会覆盖未知的 Mod 或更新后的游戏文件。
-
-## 游戏内控制
-
-| 操作 | 作用 |
+| 想做什么 | 操作 |
 | --- | --- |
-| 点击进度条 | 跳转到指定位置 |
-| 拖动进度条 | 预览当前音符下落，松手后开始播放 |
-| `Shift + 拖动` | 设置 A-B 循环区间，松手后从 A 点播放 |
-| `Shift + 单击` | 依次设置 A 点和 B 点 |
-| `Ctrl + 单击` | 清除循环区间 |
-| `Left` / `Right` | 后退或前进 5 秒 |
-| `Space` | 暂停或继续 |
-| `[` / `]` | 以 0.05x 调整倍速 |
-| `Shift + [` / `Shift + ]` | 以 0.25x 调整倍速 |
-| `-` / `+` | 以 0.05x 调整倍速 |
-| `Retry` | 回到 A 点，没有 A 点时回到歌曲开头 |
+| 换整套布局 | 选 `Set all`，按从左到右的顺序依次按四个键，例如 `D F J K`。重复键会提示重选。 |
+| 只改一轨 | 点对应键帽或用方向键选中并确认。按到其他轨的键时，两轨交换。 |
+| 试按 | 录入结束后直接按键，键帽会亮起。布局中包含方向键时，用 `Shift + 方向键` 移动焦点。 |
+| 保存 | 选 `Apply`，普通和练习模式立即共用新键位，重启后保留。 |
+| 恢复默认 | 选 `Reset`，再选 `Apply` 恢复 `S D J K`。 |
+| 取消 | 录入中按 `Esc` 撤销本次录入，再按一次退出。`Cancel` 放弃整次编辑。 |
 
-## 优化模式
+![录入 DFJK 后，K 键亮起，Apply 等待确认](PracticeMod/preview/lane-dfjk.png)
 
-在设置的 `Video / Performance` 分类中选择 `Optimization Mode`。
+支持英文字母、数字、常用标点、小键盘、方向键和空格。确认、返回和已启用的快速重试键会被保留。要调整菜单键或重试键，请打开同页末尾的原版 `Keyboard Configuration`。
 
-| 模式 | 适用情况 |
+按 `Apply` 只保存有变化的轨道键位，沿用游戏自身的 `system` 设置。卸载后这些键位依然生效。要恢复默认键位，请先执行 `Reset → Apply`。
+
+## 练习难段
+
+在普通单人选曲的进曲调整栏中，将 `Gauge Type` 下方的 **Practice Mode** 改为 `ON / NO SCORE`，然后选 `START PRACTICE`。每次重新进曲默认关闭练习。
+
+| 操作 | 效果 |
 | --- | --- |
-| Off | 保留原版视觉效果和资源预取行为 |
-| Balanced | 减少背景与判定粒子，跳过不必要的发光缓冲，并按需加载部分大型剧情纹理 |
-| Maximum | 进一步减少粒子、额外发光、部分后处理和默认纹理预取，适合内存紧张或掉帧明显的设备 |
+| 单击或拖动底部进度条 | 跳转。拖动时预览音符，松开从预览位置播放。 |
+| `Shift + 拖动` | 设置 A–B 循环，从 A 点播放。也可按住 Shift 分两次点击。 |
+| 右键或 `Ctrl + 单击` 进度条、`CLEAR` | 清除循环 |
+| `←` / `→` 或左上角的 −5s / +5s | 快退或快进 5 秒。跳出选区会清除循环。 |
+| `Space` 或点击左上角暂停行 | 暂停或继续。`Esc` 打开原版暂停菜单。 |
+| `[` / `]` 或底部的 `−` / `+` | 每次调 0.05 倍，按住 `Shift` 调 0.25 倍。范围为 0.25× 至 2.00×。 |
+| 点击倍速数字 | 恢复 1.00× |
+| 快速重试 | 有循环时回到 A 点，否则回到曲首。 |
 
-优化模式只影响渲染、粒子和资源驻留。音频时钟、谱面、判定、计分、普通模式和存档流程保持原有逻辑。进入关卡时会临时应用相关限制，退出关卡后恢复进入前的视觉设置。
+轨道键优先于练习快捷键。空格或方向键绑定为轨道时，使用左上角的鼠标控制。练习期间不会保存成绩、最高分、奖励或解锁，也不会把临时调整写回原有设置。少数依赖不可逆时间线的特殊演出在跳转后可能无法完整重放。
 
-## 兼容版本
+## 性能和窗口
 
-| 项目 | 当前值 |
+在 **Settings → Video / Performance → Optimization Mode** 选择档位。
+
+| 档位 | 效果 |
 | --- | --- |
-| 游戏版本 | `6.2.2.2 [F3D3B703]` |
-| 原版 `data.win` SHA-256 | `73e98f6c77f66675af9ce5cc52e4710457e4eefc82e91ef245b7d9ba12c15e45` |
-| 练习补丁生成文件 SHA-256 | `f4c19265cac7304142de35f4fea8d4f685cec9870b14ab42060a27e19f332260` |
-| 差异包 SHA-256 | `65a7bb6606331a35c8e02eb3e6a4af4c30d1a53a0649b4199fba711f30bc631b` |
+| Off | 保留原版预加载和视觉效果 |
+| Balanced | 减少粒子和发光缓冲，部分大型纹理按需加载 |
+| Maximum | 进一步减少预加载，关闭普通打歌场景的部分后处理和粒子 |
 
-版本升级后请等待对应 Release。当前安装器不会把未知版本自动加入兼容列表。
+按需加载可能让部分剧情画面首次出现时短暂停顿。Windows 输入法兼容脚本随游戏启动，针对游戏窗口处理输入法候选框引起的异常缩放。
 
-## 安全与存档
+## 校验和恢复
 
-- 安装前检查原版文件哈希
-- 首次安装创建 `data.win.original.bak`
-- 使用临时文件生成补丁，完成哈希校验后才替换 `data.win`
-- 检测到未知 `data.win` 时停止
-- 练习模式不会提交分数或写入存档
-- 安装器不访问游戏存档目录
-- Release 不包含原版游戏资源
+- 双击 `Verify-Mod.cmd` 或选 `Verify Files` 校验安装包、当前游戏文件和已有备份。校验不会创建备份或改变游戏文件。
+- 双击 `Uninstall-Mod.cmd` 或选 `Restore Original` 恢复经过校验的 `data.win.original.bak`。安装器只移除由它安装且未经修改的输入法脚本。
+- 安装器不访问存档目录。遇到未知版本、其他 Mod、缺失或损坏的备份时，请先查看[安装和恢复指南](docs/installation.md)。不要把修补过的 `data.win` 改名当作原版备份。
+- 游戏更新后请核对支持版本。所有文件指纹均可在 [version.json](PracticeMod/version.json) 查看。
 
-## 仓库结构
+## 开发与反馈
 
-```text
-PracticeMod/                         补丁源码、差异包、开发者工具和 QA 测试
-Install-VividStasisPracticeMod.ps1  图形安装器和补丁应用逻辑
-Install-Mod.cmd                     双击启动安装器
-Uninstall-Mod.cmd                   双击恢复原版
-Verify-Mod.cmd                      双击校验当前文件
-docs/                               安装、控制和技术说明
-release/                            Release 打包脚本和清单模板
-.github/workflows/                  基础检查工作流
-```
+[操作说明](docs/controls.md) · [构建和测试](docs/technical-notes.md) · [更新日志](CHANGELOG.md) · [参与贡献](https://github.com/TeaFishMeow/vividstasis-practice-mod/blob/main/CONTRIBUTING.md)
 
-## 开发与构建
+报告问题时请附游戏版本、Mod 版本、优化档位、操作步骤和错误文字。键位问题请说明原键位和目标键位。请勿上传存档或游戏本体。
 
-补丁构建依赖已安装的游戏文件、UndertaleModTool CLI 和 Python。普通玩家不需要这些依赖。
-
-在游戏目录运行以下命令可以重新构建并执行开发者校验。
-
-```powershell
-python PracticeMod\build.py release
-python PracticeMod\manage.py verify
-```
-
-`PracticeMod\build.py` 会检查特定游戏版本。`PracticeMod\manage.py` 只在原版、当前练习补丁或已记录的上一版练习补丁之间切换。
-
-## 已知限制
-
-练习模式使用正常的 `scene_gameplay` 判定场景。少数依赖不可逆时间线的特殊演出在跳转后可能无法完整重放。普通模式没有这项行为变化。
-
-## 反馈
-
-请在 [Issues](../../issues) 中附上游戏版本、是否使用了 Steam 文件验证、安装器日志中的错误信息和复现步骤。不要上传 `data.win`、游戏存档、EXE、音乐或视频文件。
-
-## 许可证
-
-本项目代码和脚本使用 MIT License。补丁针对的游戏资源仍归原版权持有人所有，详见 [LICENSE](LICENSE) 和 [NOTICE.md](NOTICE.md)。
+本项目与 vivid/stasis 的作者、发行商和 Steam 没有隶属关系。需要你自己的受支持游戏副本。代码以 [MIT 许可证](LICENSE) 发布，原作权利归原权利人所有，详见 [NOTICE.md](NOTICE.md)。
