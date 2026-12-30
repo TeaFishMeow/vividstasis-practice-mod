@@ -1,0 +1,39 @@
+name: Bug report
+description: Report a reproducible gameplay or installer problem
+title: "[Bug] "
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please do not attach data.win, save files, the game executable, music, charts, or videos.
+  - type: input
+    id: game-version
+    attributes:
+      label: Game version
+      description: Include the version shown by the game or the supported build from the release.
+      placeholder: 6.2.2.2 [F3D3B703]
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Mode
+      options:
+        - Practice Mode
+        - Normal mode
+        - Optimization Mode
+        - Installer or restore
+  - type: textarea
+    id: steps
+    attributes:
+      label: Reproduction steps
+      description: Tell us what you clicked or pressed and what happened.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant log or error text
+      description: Paste text from the installer window or terminal. Remove personal paths if desired.
