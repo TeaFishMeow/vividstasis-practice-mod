@@ -1,0 +1,31 @@
+# Original game files and proprietary assets
+data.win
+data.win.original.bak
+data.win.practice-output
+VIVIDSTASIS.exe
+*.dll
+Charts/
+MOVIE/
+otherside/
+*.dat
+*.bin
+*.vsd
+*.pdf
+steam_appid.txt
+options.ini
+ver
+
+# Local build and QA output
+.tools/
+PracticeMod/__pycache__/
+PracticeMod/test/output/
+PracticeMod/test/*.log
+PracticeMod/test/*.json
+PracticeMod/test/*.txt
+release/*.zip
+release/*.sha256
+
+# Editor and OS files
+.DS_Store
+Thumbs.db
+*.tmp

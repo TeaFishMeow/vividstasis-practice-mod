@@ -1,0 +1,8 @@
+The player ZIP contains only these categories of files.
+
+- GUI PowerShell installer and CMD launchers
+- README and notice files
+- PracticeMod/practice.delta
+- PracticeMod/version.json
+
+It excludes the original data.win, the game executable, DLLs, audio, charts, movies, textures, and save data.
