@@ -11,7 +11,7 @@ import zlib
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent
-ZIP = HERE / "vividstasis-practice-mod-v1.1.0.zip"
+ZIP = HERE / "vividstasis-practice-mod-v1.2.0.zip"
 
 
 def digest(data):
@@ -34,7 +34,12 @@ def check_zip(dest):
     manifest = json.loads((mod / "version.json").read_text())
     for field in ("original", "practice", "legacy_practice", "delta", "ime_guard"):
         assert len(bytes.fromhex(manifest[field])) == 32
-    assert manifest["legacy_practice"] == "f4c19265cac7304142de35f4fea8d4f685cec9870b14ab42060a27e19f332260"
+    assert manifest["legacy_practice"] == "85683b639fa009e7f349d17e8eed60ba6d9f10390ece8214f2689cf3a37c70b2"
+    assert manifest["legacy_practice_hashes"] == [
+        "85683b639fa009e7f349d17e8eed60ba6d9f10390ece8214f2689cf3a37c70b2",
+        "2696b017d3a0dc2f762f929b36208d9048a676182c6dca6aa42c27957f043084",
+        "f4c19265cac7304142de35f4fea8d4f685cec9870b14ab42060a27e19f332260",
+    ]
     raw = (mod / "practice.delta").read_bytes()
     assert digest(raw) == manifest["delta"]
     assert digest((mod / "ime_guard.ps1").read_bytes()) == manifest["ime_guard"]
@@ -55,7 +60,8 @@ def exercise(package, game):
     archive = mod / "practice.delta"
     original = b"orig" + b"x" * (4 * 1024 * 1024 + 63) + b"tail"
     expected = b"replacement" + original[4:-4] + b"ok!"
-    old = b"previous"
+    old = b"previous-v1.1"
+    older = b"previous-v1.0"
     diff = bytes((b ^ a) for a, b in zip(b"orig".ljust(11, b"\0"), b"replacement"))
     diff += bytes(a ^ b for a, b in zip(b"tail", b"ok")) + b"!"
     delta = zlib.compress(diff)
@@ -64,7 +70,8 @@ def exercise(package, game):
     (mod / "ime_guard.ps1").write_bytes(marker)
     (mod / "version.json").write_text(json.dumps(dict(
         version="fixture", original=digest(original), practice=digest(expected),
-        legacy_practice=digest(old), delta=digest(delta), ime_guard=digest(marker),
+        legacy_practice=digest(old), legacy_practice_hashes=[digest(old), digest(older)],
+        delta=digest(delta), ime_guard=digest(marker),
         sections=[[4, 11, len(original) - 8], [4, 2, 0], [0, 1, 0]]
     )))
     game.mkdir(parents=True)
@@ -124,6 +131,11 @@ def exercise(package, game):
     assert current.read_bytes() == expected and not receipt.exists()
     run("Uninstall")
     assert current.read_bytes() == original and helper.read_bytes() == marker
+    current.write_bytes(older)
+    run("Install")
+    assert current.read_bytes() == expected
+    run("Uninstall")
+    assert current.read_bytes() == original
     helper.unlink()
     run("Install")
     helper.write_bytes(b"user edit")

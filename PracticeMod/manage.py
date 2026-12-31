@@ -56,7 +56,7 @@ def identify(meta,path):
     digest=file_hash(path)
     if digest==meta['original']: return 'original'
     if digest==meta['practice']: return 'practice'
-    if digest==meta.get('legacy_practice'): return 'legacy_practice'
+    if digest==meta.get('legacy_practice') or digest in meta.get('legacy_practice_hashes',[]): return 'legacy_practice'
     raise ValueError('Unrecognized data.win. Possible game update or other mod. No files changed.')
 
 def switch(mode,current=CURRENT,backup=ORIGINAL):

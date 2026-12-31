@@ -27,6 +27,11 @@ function vsp_ready() {
     vsp_clock_grace=0;
     vsp_precise_rate=-1;
     vsp_native_loop=false;
+    global.vsp_session.scroll_base=mod_scrollspeed;
+    global.vsp_session.adaptive_charge=50;
+    global.vsp_session.adaptive_target=50;
+    global.vsp_session.adaptive_last_change=get_timer();
+    global.vsp_session.adaptive_streak=0;
     // Same source as the stock end-of-song check and the freeplay song details.
     // The custom extension can report its short initial buffer as "length" at Create.
     vsp_length=audio_sound_length(global.loadaudio);
@@ -48,6 +53,16 @@ function vsp_ready() {
     }
     vsp_apply_rate(global.vsp_session.rate);
     if (global.vsp_session.mark_b>=0) vsp_seek(global.vsp_session.mark_a);
+}
+
+function vsp_refresh_scroll() {
+    if (!vsp_active()) return;
+    var _s=global.vsp_session;
+    if (!instance_exists(cc)) return;
+    with (cc) {
+        if (_s.fixed_scroll) mod_scrollspeed=_s.scroll_base/max(0.01,song_speed);
+        else mod_scrollspeed=_s.scroll_base;
+    }
 }
 
 // The precise mixer keeps the last speed until explicitly changed. Its
@@ -81,12 +96,55 @@ function vsp_toggle_pause() {
 
 function vsp_apply_rate(_rate) {
     var _s=global.vsp_session;
-    _s.rate=clamp(round(_rate),25,200);
+    _s.rate=clamp(round(_rate),_s.min_rate,_s.max_rate);
     song_speed=_s.rate/100;
+    vsp_refresh_scroll();
     if (global.op_use_gamemaker_audio) {
         if (audio_is_playing(playback)) audio_sound_pitch(playback,song_speed);
     } else {
         vsp_mixer_rate((global.paused || prepaused) ? 0 : song_speed);
+    }
+}
+
+function vsp_adaptive_name() {
+    if (!vsp_active()) return "OFF";
+    switch (global.vsp_session.adaptive_mode) {
+        case 1: return "GENTLE";
+        case 2: return "TRAINING";
+        case 3: return "AGGRESSIVE";
+    }
+    return "OFF";
+}
+
+function vsp_adaptive_judgement(_judge,_early,_hold) {
+    if (!vsp_active()) return;
+    var _s=global.vsp_session;
+    if (_s.adaptive_mode<=0) return;
+    var _gain=0;
+    if (_judge<=1) {
+        _s.adaptive_streak++;
+        if (_s.adaptive_mode==1) _gain=2;
+        else if (_s.adaptive_mode==2) _gain=3;
+        else _gain=4;
+    } else {
+        _s.adaptive_streak=0;
+        if (_judge==2) _gain=-1;
+        else if (_judge==3) _gain=(_s.adaptive_mode==1) ? -5 : ((_s.adaptive_mode==2) ? -7 : -9);
+        else _gain=(_s.adaptive_mode==1) ? -9 : ((_s.adaptive_mode==2) ? -12 : -15);
+    }
+    _s.adaptive_charge=clamp(_s.adaptive_charge+_gain,0,100);
+    var _step=(_s.adaptive_mode==1) ? 2.5 : ((_s.adaptive_mode==2) ? 5 : 10);
+    var _cooldown=(_s.adaptive_mode==1) ? 0.75 : ((_s.adaptive_mode==2) ? 0.5 : 0.35);
+    var _now=get_timer();
+    if (_now-_s.adaptive_last_change<_cooldown*1000000) return;
+    if (_s.adaptive_charge>=100) {
+        vsp_apply_rate(_s.rate+_step);
+        _s.adaptive_charge=50;
+        _s.adaptive_last_change=_now;
+    } else if (_s.adaptive_charge<=0) {
+        vsp_apply_rate(_s.rate-_step);
+        _s.adaptive_charge=50;
+        _s.adaptive_last_change=_now;
     }
 }
 
@@ -187,6 +245,7 @@ function vsp_position_chart(_dest) {
     vsp_sync_time(_dest,true);
     vsp_index_lanes(currentms-global.op_timing_offset*song_speed);
     NoteModsFetchMods(self);
+    vsp_refresh_scroll();
 }
 
 function vsp_seek(_seconds) {
@@ -340,6 +399,7 @@ function vsp_step() {
     tween_ui_system_set_delta_time(delta_s);
     array_resize(ui_tweens,array_filter_ext(ui_tweens,tween_ui_system_filter_func));
     NoteModsFetchMods(self);
+    vsp_refresh_scroll();
     for (var _i=0; _i<4; _i++) indic[_i].set(input_lane_check(_i));
     return true;
 }
@@ -356,6 +416,7 @@ function vsp_judge(_judge,_early,_hold,_sound) {
         handle_judgement(_judge,_early,_hold,_sound);
         return;
     }
+    vsp_adaptive_judgement(_judge,_early,_hold);
     if (_sound) call_hitsound();
     obj_judgement_display.hit(_judge);
     o_judgement_ingame.hit(_judge);

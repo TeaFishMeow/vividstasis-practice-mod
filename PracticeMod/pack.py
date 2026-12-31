@@ -46,14 +46,21 @@ def pack():
     meta=dict(version=(BASE/'ver').read_text().strip(),original=file_hash(ORIGINAL),
               practice=practice_hash,delta=file_hash(DELTA),
               ime_guard=file_hash(DELTA.with_name("ime_guard.ps1")),sections=layout)
-    # An upgrade must recognize the release we just superseded. Repacking
-    # identical bytes must not discard that upgrade path or trust a live file.
+    # Keep the complete compatible upgrade chain. The singular field remains
+    # for old installers, while newer installers can accept every prior
+    # practice hash through the array.
     if previous.get('original')==meta['original'] and previous.get('version')==meta['version']:
+        legacy=[]
         for key in ('practice','legacy_practice'):
             legacy_hash=previous.get(key)
-            if legacy_hash and legacy_hash != practice_hash:
-                meta['legacy_practice']=legacy_hash
-                break
+            if legacy_hash and legacy_hash != practice_hash and legacy_hash not in legacy:
+                legacy.append(legacy_hash)
+        for legacy_hash in previous.get('legacy_practice_hashes',[]):
+            if legacy_hash and legacy_hash != practice_hash and legacy_hash not in legacy:
+                legacy.append(legacy_hash)
+        if legacy:
+            meta['legacy_practice']=legacy[0]
+            meta['legacy_practice_hashes']=legacy
     MANIFEST.write_text(json.dumps(meta,indent=2)+'\n',encoding='utf-8')
     print('Patch size:',DELTA.stat().st_size)
 if __name__=='__main__': pack()

@@ -86,6 +86,18 @@ function vsp_key(_key) {
     return keyboard_check_pressed(_key) && vsp_key_free(_key);
 }
 
+function vsp_key_held(_key) {
+    return keyboard_check(_key) && vsp_key_free(_key);
+}
+
+function vsp_slow_seek(_direction) {
+    if (!global.paused) vsp_freeze();
+    var _frame=max(delta_time/1000000,1/60);
+    var _distance=clamp(_frame*3,0.01,0.12);
+    vsp_manual_seek(cpos+_distance*_direction);
+    return true;
+}
+
 // True means a transport action already placed the clock for this frame.
 function vsp_controls(_menu) {
     var _s=global.vsp_session;
@@ -121,6 +133,10 @@ function vsp_controls(_menu) {
         if (vsp_key(32)) {
             vsp_toggle_pause();
             return true;
+        }
+        if (_shift) {
+            var _slow_direction=vsp_key_held(39)-vsp_key_held(37);
+            if (_slow_direction!=0) return vsp_slow_seek(_slow_direction);
         }
         var _direction=vsp_key(39)-vsp_key(37);
         if (_direction!=0) {
@@ -178,6 +194,7 @@ function vsp_hud() {
     draw_set_default();
     var _mx=vsp_pointer_x;
     var _my=vsp_pointer_y;
+    var _shift=keyboard_check(vk_shift);
     var _hover=_mx>=0 && _mx<320 && _my>=171 && _my<180;
     var _a=_s.mark_a;
     var _b=_s.mark_b;
@@ -219,14 +236,14 @@ function vsp_hud() {
             var _pause=vsp_key_free(32) ? "SPACE" : "CLICK";
             vsp_label(5,108,46,_pause+(global.paused ? "  RESUME" : "  PAUSE"),_point && _my<57 ? _mint : (global.paused ? _amber : _white));
             var _seek=_point && _my>=57;
-            vsp_label(5,54,57,vsp_key_free(37) ? "Left -5s" : "< -5s",_seek && _mx<56 ? _mint : _white);
-            vsp_label(57,108,57,vsp_key_free(39) ? "Right +5s" : "+5s >",_seek && _mx>=56 ? _mint : _white);
+            vsp_label(5,54,57,vsp_key_free(37) ? (_shift ? "Shift Left" : "Left -5s") : "< -5s",_seek && _mx<56 ? _mint : _white);
+            vsp_label(57,108,57,vsp_key_free(39) ? (_shift ? "Shift Right" : "Right +5s") : "+5s >",_seek && _mx>=56 ? _mint : _white);
         }
     }
     draw_set_alpha(0.83);
-    vsp_rect(210,2,317,37,_dark);
+    vsp_rect(210,2,317,50,_dark);
     draw_set_alpha(1);
-    vsp_rect(210,2,211,37,_mint);
+    vsp_rect(210,2,211,50,_mint);
     vsp_label(214,315,3,"NO SCORE",_mint);
     if (_a>=0) {
         vsp_label(214,315,14,"A  "+vsp_stamp(_a),_mint);
@@ -234,6 +251,15 @@ function vsp_hud() {
     } else {
         vsp_label(214,315,14,"DRAG TO PREVIEW",_white);
         vsp_label(214,315,25,"SHIFT+DRAG LOOP",_white);
+    }
+    var _adapt="ADAPT "+vsp_adaptive_name();
+    var _range=string_format(_s.min_rate/100,1,2)+"-"+string_format(_s.max_rate/100,1,2)+"x";
+    var _scroll=_s.fixed_scroll ? "FIXED SCROLL" : "SCROLL x"+string_format(song_speed,1,2);
+    vsp_label(214,315,31,_adapt+"  "+_range,_s.adaptive_mode>0 ? _amber : _white);
+    vsp_label(214,315,40,_scroll,_s.fixed_scroll ? _mint : _white);
+    if (_s.adaptive_mode>0) {
+        vsp_rect(214,48,315,49,#524962);
+        vsp_rect(214,48,214+round(101*clamp(_s.adaptive_charge/100,0,1)),49,_amber);
     }
     draw_set_alpha(0.96);
     vsp_rect(0,159,319,179,_dark);

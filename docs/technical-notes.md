@@ -2,31 +2,32 @@
 
 ## Scope
 
-This build targets the Windows VM version recorded in [version.json](../PracticeMod/version.json). The installer reconstructs the archive from a verified original using a compressed XOR delta. It copies the large unchanged texture and audio ranges from the player's own installation. The final archive hash must match the manifest before replacement.
+This build targets the Windows game version recorded in `PracticeMod/version.json`. The installer reconstructs the archive from a verified original using a compressed XOR delta. Large unchanged texture and audio ranges are copied from the player's installation. The generated archive must match the manifest before replacement.
 
-The quick editor registers one option at the front of Gameplay. It uses a separate GUI draw event because the stock settings list is drawn through several cameras. The four playable lanes are the game's `l2in` through `l5in` globals and `system` → `bindings` → `lane1` through `lane4` entries. Apply writes changed entries, reads them back, then updates the live values. The editor retains the original advanced settings entry and the game's keyboard, hold, bumper and controller input paths.
+The practice controller owns only a session while a player is inside Practice Mode. The session stores the selected adaptive profile, speed range, fixed-scroll flag, current speed, charge bar, A-B markers and lane cursor tables. It is destroyed on return to song select. The original score, achievement, progression and save paths remain guarded.
 
-The practice controller defers to lane bindings. Practice scoring and persistence guards remain active only in a practice session. Optimization settings affect selected visual effects and texture residency.
+The slow seek path uses the same `vsp_seek` and `vsp_index_lanes` routines as mouse preview. This keeps all seven `nextNote` cursors, pressed holds and visual feedback synchronized. Fixed Scroll Speed stores the chart's starting scroll multiplier, then compensates it by the active practice rate after every transport refresh.
+
+Adaptive Speed is routed from `vsp_judge`, which receives the original judgement value before the practice score bypass. CRITICAL values add a small amount of charge. weaker judgements and misses reduce charge. A threshold crossing changes speed with a profile-specific step and cooldown. The rate clamp is session-local, so ordinary play keeps the original bounds.
+
+The IME helper disables IME association on the game thread and retries the foreground window after a fullscreen handle change. It exits after the game process has disappeared for a short grace period.
 
 ## Developer build
 
-Ordinary players use the Windows release ZIP. For a local development build, use your own compatible game files, a verified `data.win.original.bak`, Python 3.10+ and a compatible UndertaleModCli installation under `.tools\umt-cli`. Work in a separate copy of the game with this repository's `PracticeMod` directory at the root. Keep game files outside Git.
+Ordinary players should use the Windows release ZIP. For a local development build, use compatible game files, a verified `data.win.original.bak`, Python 3.10+ and `UndertaleModCli.exe` under `.tools\umt-cli`. Keep game files outside Git.
 
 ```powershell
 python PracticeMod\build.py both
 python PracticeMod\verify.py --all
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\PracticeMod\test\matrix.ps1 -Cases 'keys-native,keys,keys-reload,keys-normal,keys-gm-normal,keys-perf-balanced-normal,keys-perf-max-normal,settings-normal,controls-normal,gm-controls,pause,stress,cancel'
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\PracticeMod\test\matrix.ps1 -Cases 'controls-normal,controls-gm,shift-seek,adaptive-normal,adaptive-gm,speed-range,fixed-scroll'
 ```
 
-The test runner checks its save namespace before writing fixtures, disables Steam and presence initialization, and runs from `.tools\qa`. The keyboard tests use two paths.
+The test runner uses the isolated `.tools\qa` save namespace and checks that practice files remain byte-identical. The new cases cover slow seeking, adaptive speed in both audio engines, extended speed bounds and fixed scroll compensation.
 
-- `keys-native` posts a fixed DFJK sequence to the test window after checking its process ID, then checks the engine's press, hold and release state. Focus is simulated for this background test. It does not type into the foreground application.
-- `keys` supplies frame-specific input for conflicts, cancellation, loss of focus, remapping, and save checks. Run `keys-reload` immediately after it to verify persistence across a fresh process. The normal-mode cases continue into practice and back into normal scoring.
-
-Run `python PracticeMod\pack.py` only after selecting a verified release candidate. It replaces the release delta and records the previous compatible hash. `python PracticeMod\manage.py verify` checks a reconstruction. `python PracticeMod\verify.py --installed` reopens an installed archive for a separate resource and code audit.
+Run `python PracticeMod\pack.py` only after selecting a verified release candidate. It records the current practice hash and preserves the full chain of compatible prior practice hashes in `legacy_practice_hashes`.
 
 ## Windows ZIP
 
-From the repository root, use `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\release\build-release.ps1`. The builder reads an explicit allowlist, verifies the delta and IME helper, and writes a ZIP plus its SHA-256 sidecar. The player ZIP does not include the Python developer tools, test runner or game data.
+From the repository root, run `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\release\build-release.ps1 -Version v1.2.0`. The builder uses an explicit allowlist and verifies the delta and IME helper before writing the archive and SHA-256 sidecar.
 
-Run `python release\test-package.py` on Windows to check the ZIP and exercise the real PowerShell operations against small synthetic fixtures. These tests require no game files.
+Run `python release\test-package.py` on Windows to check the exact file list and exercise the PowerShell installer against small synthetic fixtures. The test does not require game files.

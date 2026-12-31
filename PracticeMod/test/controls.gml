@@ -262,3 +262,57 @@ function vsp_test_controls(_t) {
     if (_t==226) vsp_test_assert(cpos<=vsp_length && cpos>=vsp_length-0.002,"Right clamps at song end");
     if (_t>320) vsp_test_assert(false,"transport test exit timeout");
 }
+
+function vsp_test_newfeatures(_t) {
+    var _s=global.vsp_session;
+    if (_t==1) {
+        vsp_test_assert(vsp_active(),"new feature practice session");
+        if (string_pos("adaptive",global.vsptest_case)>0) {
+            vsp_test_assert(_s.adaptive_mode==2,"training adaptive mode selected");
+        }
+        if (global.vsptest_case=="speed-range") {
+            vsp_test_assert(_s.min_rate==10 && _s.max_rate==500,"extreme speed range selected");
+        }
+        if (string_pos("fixed-scroll",global.vsptest_case)>0) {
+            vsp_test_assert(_s.fixed_scroll==1,"fixed scroll selected");
+            vsp_test_scroll_base=mod_scrollspeed;
+        }
+    }
+    if (_t==2) {
+        if (string_pos("adaptive",global.vsptest_case)>0) {
+            _s.adaptive_charge=99;
+            _s.adaptive_last_change=-1000000000;
+            vsp_judge(0,false,false,false);
+            vsp_test_assert(_s.rate==105 && _s.adaptive_charge==50,"critical fills adaptive charge and accelerates");
+            _s.adaptive_charge=1;
+            _s.adaptive_last_change=-1000000000;
+            vsp_judge(4,false,false,false);
+            vsp_test_assert(_s.rate==100 && _s.adaptive_charge==50,"miss drains adaptive charge and slows down");
+        }
+        if (global.vsptest_case=="speed-range") {
+            vsp_apply_rate(1);
+            vsp_test_assert(_s.rate==10,"wide minimum rate");
+            vsp_apply_rate(600);
+            vsp_test_assert(_s.rate==500,"wide maximum rate");
+        }
+        if (string_pos("fixed-scroll",global.vsptest_case)>0) {
+            vsp_apply_rate(200);
+            vsp_test_assert(abs(mod_scrollspeed*song_speed-vsp_test_scroll_base)<0.01,"fixed scroll holds visual speed at 2x");
+            vsp_apply_rate(50);
+            vsp_test_assert(abs(mod_scrollspeed*song_speed-vsp_test_scroll_base)<0.01,"fixed scroll holds visual speed at 0.5x");
+        }
+        var _before=cpos;
+        global.paused=true;
+        global.vsptest_mod=vk_shift;
+        global.vsptest_chord=vk_right;
+        vsp_controls(false);
+        global.vsptest_chord=-1;
+        global.vsptest_mod=-1;
+        vsp_test_assert(cpos>_before && global.paused,"Shift plus held arrow slow-seeks while paused");
+        vsp_test_assert(lanes[0].nextNote>=0 && lanes[1].nextNote>=0 && lanes[2].nextNote>=0 && lanes[3].nextNote>=0,"slow seek reindexes lanes");
+        vsp_test_assert(global.vsptest_writes==0 && global.currentscore==0 && global.gamescore==0,"new features stay unscored");
+        show_debug_message("VSP QA END");
+        game_end();
+    }
+    if (_t>80) vsp_test_assert(false,"new feature timeout");
+}

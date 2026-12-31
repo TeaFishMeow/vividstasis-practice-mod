@@ -210,7 +210,8 @@ function Invoke-Operation([string]$Operation, [string]$SelectedGame, [scriptbloc
         $currentHash = Get-FileSha256 $current
         if ($currentHash -eq $Manifest.original) { $state = 'original' }
         elseif ($currentHash -eq $Manifest.practice) { $state = 'current mod' }
-        elseif ($currentHash -eq $Manifest.legacy_practice) { $state = 'previous mod' }
+        elseif ($currentHash -eq $Manifest.legacy_practice -or
+            @($Manifest.legacy_practice_hashes) -contains $currentHash) { $state = 'previous mod' }
         else { throw 'Unknown data.win. Check the Steam build and other mods. No files were changed.' }
         & $Log "Detected $state."
         $hasBackup = Test-Path -LiteralPath $backup

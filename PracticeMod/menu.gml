@@ -13,11 +13,31 @@ function vsp_menu_create() {
         && !bypass_unlocks && select_difficulties && !betweenspace_mode;
     if (!vsp_available) return;
     array_push(options, {name: "Practice Mode", type: 0, choices: ["OFF", "ON / NO SCORE"]});
+    array_push(options, {name: "Adaptive Speed", type: 0,
+        choices: ["OFF", "GENTLE", "TRAINING", "AGGRESSIVE"]});
+    array_push(options, {name: "Speed Range", type: 0,
+        choices: ["STANDARD", "WIDE", "EXTREME"]});
+    array_push(options, {name: "Fixed Scroll Speed", type: 0,
+        choices: ["OFF", "ON"]});
+}
+
+function vsp_option_index(_name) {
+    for (var _i=0; _i<array_length(options); _i++) {
+        if (options[_i].name==_name) return _i;
+    }
+    return -1;
+}
+
+function vsp_option_value(_name,_fallback) {
+    var _i=vsp_option_index(_name);
+    if (_i<0 || _i>=array_length(option_values)) return _fallback;
+    return option_values[_i];
 }
 
 function vsp_selected() {
+    var _i=vsp_option_index("Practice Mode");
     return variable_instance_exists(id,"vsp_available") && vsp_available && loaded_options
-        && option_values[array_length(options)-1] == 1;
+        && _i>=0 && option_values[_i] == 1;
 }
 
 function vsp_begin_label(_x,_y,_text) {
@@ -54,6 +74,15 @@ function vsp_commit_options(_changed_only) {
             ini_close();
         }
     }
+    // These controls are deliberately session-only. The stock loader leaves
+    // options without a prop/key at zero, which gives every new practice
+    // entry a predictable default and never touches an INI file.
+    var _adaptive=vsp_option_index("Adaptive Speed");
+    var _range=vsp_option_index("Speed Range");
+    var _fixed=vsp_option_index("Fixed Scroll Speed");
+    if (_adaptive>=0) option_values[_adaptive]=0;
+    if (_range>=0) option_values[_range]=0;
+    if (_fixed>=0) option_values[_fixed]=0;
 }
 
 function vsp_previous_settings() {
@@ -113,7 +142,23 @@ function vsp_confirm() {
         last_freeplay_song_diff:_s.songs[_s.cursor_pos][1],last_freeplay_difficulty:_s.primary_difficulty,
         last_freeplay_difficulty2:_s.secondary_difficulty,last_freeplay_min_level:_s.level_range_start,
         last_freeplay_max_level:_s.level_range_end};
-    global.vsp_session={prior:_prior,focus:_focus,rate:100,mark_a:-1,mark_b:-1,loops:0};
+    var _adaptive=vsp_option_value("Adaptive Speed",0);
+    var _range=vsp_option_value("Speed Range",0);
+    var _fixed=vsp_option_value("Fixed Scroll Speed",0);
+    var _min=25;
+    var _max=200;
+    if (_range==1) {
+        _min=10;
+        _max=300;
+    } else if (_range>=2) {
+        _min=10;
+        _max=500;
+    }
+    global.vsp_session={prior:_prior,focus:_focus,rate:100,mark_a:-1,mark_b:-1,loops:0,
+        adaptive_mode:_adaptive,adaptive_charge:50,adaptive_target:50,
+        adaptive_last_change:-1000000000,adaptive_streak:0,
+        range_mode:_range,min_rate:_min,max_rate:_max,fixed_scroll:_fixed,
+        scroll_base:1};
     global.boost_mode=0;
     global.disable_pause=false;
     global.soundscan_arcade_vice_level=0;

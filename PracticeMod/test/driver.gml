@@ -1,4 +1,4 @@
-function vsp_test_assert(_pass,_name) {
+﻿function vsp_test_assert(_pass,_name) {
     if (!_pass) {
         show_debug_message("VSP QA FAIL "+_name);
         game_end();
@@ -42,7 +42,7 @@ function vsp_test_press(_k) {
 }
 function vsp_test_modifier(_k) {
     if (global.vsptest_case=="keys-native") return keyboard_check(_k);
-    return global.vsptest_mod==_k;
+    return global.vsptest_mod==_k || global.vsptest_chord==_k;
 }
 function vsp_test_focus() {return global.vsptest_focused;}
 function vsp_test_mouse_x(_dev) {return global.vsptest_mouse[0]*display_get_gui_width()/320;}
@@ -135,8 +135,11 @@ function vsp_test_select() {
     if (_dense && (_t==9 || _t==10)) global.vsptest_input=12;
     if (_dense && _t==19) global.vsptest_input=12;
     if (_t==10) {
-        vsp_test_assert(array_length(confirm_menu.options)==8,"8 options");
+        vsp_test_assert(array_length(confirm_menu.options)==11,"11 options");
         vsp_test_assert(confirm_menu.options[7].name=="Practice Mode" && confirm_menu.option_values[7]==0,"Practice after Gauge defaults off");
+        vsp_test_assert(confirm_menu.options[8].name=="Adaptive Speed" && confirm_menu.option_values[8]==0,"adaptive defaults off");
+        vsp_test_assert(confirm_menu.options[9].name=="Speed Range" && confirm_menu.option_values[9]==0,"standard range defaults");
+        vsp_test_assert(confirm_menu.options[10].name=="Fixed Scroll Speed" && confirm_menu.option_values[10]==0,"fixed scroll defaults off");
     }
     if ((_t>=12 && _t<=14) || _t==18 || (_t>=20 && _t<=22)) global.vsptest_input=14;
     if (_t==16 || _t==24) global.vsptest_input=12;
@@ -144,6 +147,9 @@ function vsp_test_select() {
         vsp_test_assert(confirm_menu.options_cursor==7 && confirm_menu.option_values[7]==1,"practice on");
         vsp_test_assert(global.op_note_speed!=global.vsptest_saved_speed,"temporary speed");
         if (_dense) vsp_test_assert(global.op_mirror!=global.vsptest_saved_mirror && confirm_menu.selected_difficulty==2,"mirror and FINALE selected");
+        if (string_pos("adaptive",global.vsptest_case)>0) confirm_menu.option_values[8]=2;
+        if (global.vsptest_case=="speed-range") confirm_menu.option_values[9]=2;
+        if (string_pos("fixed-scroll",global.vsptest_case)>0) confirm_menu.option_values[10]=1;
         screen_save("practice-panel.png");
     }
     if (_bench && _t==85) global.vsptest_input=12;
@@ -243,6 +249,11 @@ function vsp_test_play() {
     }
     if (string_pos("pause",global.vsptest_case)>0) {
         vsp_test_pause(_t);
+        return;
+    }
+    if (string_pos("adaptive",global.vsptest_case)>0 || global.vsptest_case=="speed-range"
+        || string_pos("fixed-scroll",global.vsptest_case)>0 || global.vsptest_case=="shift-seek") {
+        vsp_test_newfeatures(_t);
         return;
     }
     if (string_pos("stress",global.vsptest_case)>0) {

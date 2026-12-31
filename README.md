@@ -1,80 +1,99 @@
 # vivid/stasis Practice Mod
 
-**Windows · Steam 6.2.2.2 [F3D3B703] · v1.1.0**
+**Windows Steam 6.2.2.2 [F3D3B703] · v1.2.0**
 
-[下载 Windows 安装包](https://github.com/TeaFishMeow/vividstasis-practice-mod/releases/download/v1.1.0/vividstasis-practice-mod-v1.1.0.zip) · [查看所有版本](https://github.com/TeaFishMeow/vividstasis-practice-mod/releases) · [English guide](docs/installation.md) · [反馈问题](https://github.com/TeaFishMeow/vividstasis-practice-mod/issues)
+[下载 Windows 安装包](https://github.com/TeaFishMeow/vividstasis-practice-mod/releases/download/v1.2.0/vividstasis-practice-mod-v1.2.0.zip) · [查看全部版本](https://github.com/TeaFishMeow/vividstasis-practice-mod/releases) · [English installation guide](docs/installation.md) · [反馈问题](https://github.com/TeaFishMeow/vividstasis-practice-mod/issues)
 
-练一段难谱，换一套顺手的键位。这个非官方 Mod 在游戏内加入四轨改键、不计分练习、变速和区间循环，还提供三档性能设置和 Windows 输入法窗口兼容脚本。
+这是一个面向 Windows Steam 版本的非官方练习 Mod。它把选曲前的调整栏扩展成一个独立的练习入口，并提供不计分的时间控制、逐帧预览、A-B 循环、自适应速度、固定流速、轨道改键和性能档位。
 
-## 三步安装或升级
+## 主要功能
 
-1. 退出游戏，解压上方的 `vividstasis-practice-mod-v1.1.0.zip`。双击 `Install-Mod.cmd`，无需安装 Python。
-2. 核对自动检测到的 Steam 目录。也可以用 `Browse...` 选择同时包含 `VIVIDSTASIS.exe` 和 `data.win` 的目录。
-3. 点击 **Install / Update**。完成后从 Steam 正常启动游戏。已装 v1.0.0 且保留原版备份的玩家可以直接升级。
+- **练习模式** 不写入成绩、成就、个人进度、奖励或正式存档
+- **时间控制** 点击和拖动进度条预览音符，松手从预览位置开始
+- **A-B 循环** 使用 `Shift + 拖动` 设置区间，也可以用 `Shift + 点击` 依次设置 A 和 B
+- **键盘控制** `Space` 暂停或继续，左右方向键跳转 5 秒，`Shift + 左右` 按住后缓慢连续移动
+- **练习速度** 支持 `0.10x` 到 `5.00x`，可以按每次 `0.05x` 或按住 Shift 每次 `0.25x` 调整
+- **自适应速度** 根据命中情况更新充能条，达到阈值后逐步加速或减速
+- **固定流速** 保持音符视觉下落速度，单独改变音频和练习时钟
+- **Lane Keys** 在 Settings → Gameplay 中改四条轨道的键位，默认仍为 `S D J K`
+- **Optimization Mode** 在 Settings → Video / Performance 中选择 Off、Balanced 或 Maximum
+- **IME 保护** 修复拼音候选框导致窗口缩小或全屏异常退出的问题
+- **GUI 安装器** 不需要 Python、Mod Loader 或额外运行库
 
-首次安装建议预留 6 GB 空间，用于保留原版备份并生成临时文件。请使用 Release 附件，核对同页的 `.sha256`。安装包未做代码签名。只在确认来源和校验值后运行。
+## 安装
 
-## 在设置里改四轨键位
+1. 退出游戏，并等待 Steam 完成更新或文件验证
+2. 下载 ZIP 和同名 `.sha256` 文件
+3. 先校验 ZIP，再解压到单独文件夹
+4. 双击 `Install-Mod.cmd`
+5. 选择包含 `VIVIDSTASIS.exe` 和 `data.win` 的游戏目录
+6. 点击 **Install / Update**，完成后从 Steam 启动游戏
 
-打开 **Settings → Gameplay → Lane Keys**，这是 Gameplay 第一行。在默认的 Video / Performance 页按两次 `E`，再按两次 `Enter`，即可依次录入四个键。
+安装器会自动发现常见 Steam 库，也可以使用 **Browse...** 手动选择目录。首次安装会保留经过校验的 `data.win.original.bak`，之后更新和卸载都会复用它。安装过程不读取或修改存档目录。
 
-![游戏内的四轨键位面板，初始焦点在 Set all](PracticeMod/preview/lane-keys.png)
+安装包需要 Windows PowerShell 5.1 和 Windows Forms，这些组件随受支持的 Windows 系统提供。玩家电脑不需要 Python。
 
-| 想做什么 | 操作 |
+## 练习设置
+
+进入普通单人选曲的关卡调整栏，在 `Gauge Type` 下方选择 `Practice Mode`，然后选择 `ON / NO SCORE`。下面三个选项只对本次练习有效。
+
+| 选项 | 作用 |
 | --- | --- |
-| 换整套布局 | 选 `Set all`，按从左到右的顺序依次按四个键，例如 `D F J K`。重复键会提示重选。 |
-| 只改一轨 | 点对应键帽或用方向键选中并确认。按到其他轨的键时，两轨交换。 |
-| 试按 | 录入结束后直接按键，键帽会亮起。布局中包含方向键时，用 `Shift + 方向键` 移动焦点。 |
-| 保存 | 选 `Apply`，普通和练习模式立即共用新键位，重启后保留。 |
-| 恢复默认 | 选 `Reset`，再选 `Apply` 恢复 `S D J K`。 |
-| 取消 | 录入中按 `Esc` 撤销本次录入，再按一次退出。`Cancel` 放弃整次编辑。 |
+| Adaptive Speed | `OFF`、`GENTLE`、`TRAINING`、`AGGRESSIVE`。档位越高，速度变化越快，失误带来的减速也越明显 |
+| Speed Range | `STANDARD` 为 `0.25x–2.00x`，`WIDE` 为 `0.10x–3.00x`，`EXTREME` 为 `0.10x–5.00x` |
+| Fixed Scroll Speed | 开启后，调整音频速度时保持音符的视觉下落速度 |
 
-![录入 DFJK 后，K 键亮起，Apply 等待确认](PracticeMod/preview/lane-dfjk.png)
+自适应速度从中间充能开始。A.CRITICAL 和 CRITICAL 少量增加充能，GREAT 轻微减少，GOOD、FAILED 和漏按减少更多。充能到顶会增加速度，降到零会降低速度。速度变化带有短暂冷却，避免连续音符让速度跳动。
 
-支持英文字母、数字、常用标点、小键盘、方向键和空格。确认、返回和已启用的快速重试键会被保留。要调整菜单键或重试键，请打开同页末尾的原版 `Keyboard Configuration`。
+## 练习操作
 
-按 `Apply` 只保存有变化的轨道键位，沿用游戏自身的 `system` 设置。卸载后这些键位依然生效。要恢复默认键位，请先执行 `Reset → Apply`。
-
-## 练习难段
-
-在普通单人选曲的进曲调整栏中，将 `Gauge Type` 下方的 **Practice Mode** 改为 `ON / NO SCORE`，然后选 `START PRACTICE`。每次重新进曲默认关闭练习。
-
-| 操作 | 效果 |
+| 输入 | 作用 |
 | --- | --- |
-| 单击或拖动底部进度条 | 跳转。拖动时预览音符，松开从预览位置播放。 |
-| `Shift + 拖动` | 设置 A–B 循环，从 A 点播放。也可按住 Shift 分两次点击。 |
-| 右键或 `Ctrl + 单击` 进度条、`CLEAR` | 清除循环 |
-| `←` / `→` 或左上角的 −5s / +5s | 快退或快进 5 秒。跳出选区会清除循环。 |
-| `Space` 或点击左上角暂停行 | 暂停或继续。`Esc` 打开原版暂停菜单。 |
-| `[` / `]` 或底部的 `−` / `+` | 每次调 0.05 倍，按住 `Shift` 调 0.25 倍。范围为 0.25× 至 2.00×。 |
-| 点击倍速数字 | 恢复 1.00× |
-| 快速重试 | 有循环时回到 A 点，否则回到曲首。 |
+| 点击进度条 | 跳到点击位置 |
+| 拖动进度条 | 实时预览当前音符和长按状态 |
+| 松开普通拖动 | 从预览位置开始播放 |
+| `Shift + 拖动` | 设置 A-B 循环并从 A 开始 |
+| `Shift + 点击` | 依次设置 A 和 B |
+| `Ctrl + 点击`、右键进度条或 `CLEAR` | 清除循环 |
+| `Left / Right` | 快退或快进 5 秒，跳出循环区间会清除循环 |
+| `Shift + Left / Right` 按住 | 暂停并缓慢连续移动，七条轨道会同步重建 |
+| `Space` | 暂停或继续 |
+| `[` / `]` 或底部 `-` / `+` | 调整速度 |
+| 按住 `Shift` 调整速度 | 每次调整 `0.25x` |
+| 点击速度数字 | 恢复 `1.00x` |
+| `Esc` | 打开原版暂停菜单 |
 
-轨道键优先于练习快捷键。空格或方向键绑定为轨道时，使用左上角的鼠标控制。练习期间不会保存成绩、最高分、奖励或解锁，也不会把临时调整写回原有设置。少数依赖不可逆时间线的特殊演出在跳转后可能无法完整重放。
+轨道键和菜单键优先于练习快捷键。如果把 Space 或方向键改成轨道键，可以使用左上角鼠标控制和底部按钮。
 
-## 性能和窗口
+## 改键
 
-在 **Settings → Video / Performance → Optimization Mode** 选择档位。
+打开 **Settings → Gameplay → Lane Keys**。可以使用 **Set all** 从左到右录入四个键，也可以单独编辑某一轨。编辑过程中可以直接试按，重复键会交换轨道。点击 **Apply** 后保存，**Cancel** 会丢弃本次编辑，**Reset** 会选择默认的 `S D J K`。
 
-| 档位 | 效果 |
-| --- | --- |
-| Off | 保留原版预加载和视觉效果 |
-| Balanced | 减少粒子和发光缓冲，部分大型纹理按需加载 |
-| Maximum | 进一步减少预加载，关闭普通打歌场景的部分后处理和粒子 |
+## 性能和输入法
 
-按需加载可能让部分剧情画面首次出现时短暂停顿。Windows 输入法兼容脚本随游戏启动，针对游戏窗口处理输入法候选框引起的异常缩放。
+**Optimization Mode** 提供三个档位。Balanced 减少粒子、发光缓存和不必要的纹理常驻。Maximum 进一步跳过普通打歌场景的部分后处理和粒子。档位只影响渲染和资源驻留，练习时钟、谱面和存档逻辑保持原样。
 
-## 校验和恢复
+游戏启动时会运行一个隐藏的本地 IME 守护脚本。它会持续检查游戏线程，并在窗口句柄全屏切换后重新禁用 Windows IME 关联。拼音候选框不会再把候选窗口挂到游戏窗口上，也不会触发游戏窗口缩小或全屏异常退出。系统输入法和其他程序不受影响。
 
-- 双击 `Verify-Mod.cmd` 或选 `Verify Files` 校验安装包、当前游戏文件和已有备份。校验不会创建备份或改变游戏文件。
-- 双击 `Uninstall-Mod.cmd` 或选 `Restore Original` 恢复经过校验的 `data.win.original.bak`。安装器只移除由它安装且未经修改的输入法脚本。
-- 安装器不访问存档目录。遇到未知版本、其他 Mod、缺失或损坏的备份时，请先查看[安装和恢复指南](docs/installation.md)。不要把修补过的 `data.win` 改名当作原版备份。
-- 游戏更新后请核对支持版本。所有文件指纹均可在 [version.json](PracticeMod/version.json) 查看。
+## 安全和恢复
 
-## 开发与反馈
+- 安装前会检查游戏版本、原版备份、补丁校验和当前 `data.win`
+- 更新可以直接从 v1.0.0 或 v1.1.0 进入 v1.2.0
+- `Verify-Mod.cmd` 只读检查文件，不会改写存档或游戏文件
+- `Uninstall-Mod.cmd` 恢复经过校验的原版 `data.win`
+- 已由玩家自行修改的 IME 脚本不会被覆盖或删除
+- 不要把修补后的 `data.win` 改名成原版备份
 
-[操作说明](docs/controls.md) · [构建和测试](docs/technical-notes.md) · [更新日志](CHANGELOG.md) · [参与贡献](https://github.com/TeaFishMeow/vividstasis-practice-mod/blob/main/CONTRIBUTING.md)
+项目与 vivid/stasis 的作者、发行商和 Steam 没有隶属关系。原游戏版权归原权利人所有，Mod 代码以 MIT 许可证发布，详见 [NOTICE.md](NOTICE.md)。
 
-报告问题时请附游戏版本、Mod 版本、优化档位、操作步骤和错误文字。键位问题请说明原键位和目标键位。请勿上传存档或游戏本体。
+## 开发和验证
 
-本项目与 vivid/stasis 的作者、发行商和 Steam 没有隶属关系。需要你自己的受支持游戏副本。代码以 [MIT 许可证](LICENSE) 发布，原作权利归原权利人所有，详见 [NOTICE.md](NOTICE.md)。
+开发者可以使用兼容的原版游戏文件、已校验的 `data.win.original.bak`、Python 3.10+ 和 `.tools/umt-cli/UndertaleModCli.exe`。
+
+```powershell
+python PracticeMod\build.py both
+python PracticeMod\verify.py --all
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\PracticeMod\test\matrix.ps1 -Cases 'controls-normal,controls-gm,shift-seek,adaptive-normal,adaptive-gm,speed-range,fixed-scroll'
+```
+
+发布包只包含补丁、安装器、文档和必要截图，不包含 `data.win`、游戏 EXE、DLL、音乐、谱面、视频或存档。
