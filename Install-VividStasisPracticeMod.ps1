@@ -166,9 +166,13 @@ function Resolve-GamePathFromText([string]$Text) {
     return $resolved
 }
 
-function Assert-GameClosed {
-    if (Get-Process -Name 'VIVIDSTASIS' -ErrorAction SilentlyContinue) {
-        throw 'Close vivid/stasis before installing or restoring files.'
+function Assert-GameClosed([string]$GamePath) {
+    $target = [IO.Path]::GetFullPath((Join-Path $GamePath 'VIVIDSTASIS.exe'))
+    foreach ($process in (Get-Process -Name 'VIVIDSTASIS','VSPTrainingQA' -ErrorAction SilentlyContinue)) {
+        try { $path = $process.Path } catch { $path = $null }
+        if ($path -and [String]::Equals([IO.Path]::GetFullPath($path), $target, [StringComparison]::OrdinalIgnoreCase)) {
+            throw 'Close vivid/stasis before installing or restoring files.'
+        }
     }
 }
 
@@ -200,7 +204,7 @@ function Invoke-Operation([string]$Operation, [string]$SelectedGame, [scriptbloc
     try {
         & $Log "Game folder: $game"
         & $Log "Supported game build: $($Manifest.version)"
-        if ($Operation -ne 'Verify') { Assert-GameClosed }
+        if ($Operation -ne 'Verify') { Assert-GameClosed $game }
         if ($Operation -ne 'Uninstall') {
             & $Log 'Checking the downloaded patch and IME helper...'
             if ((Get-FileSha256 $DeltaPath) -ne $Manifest.delta) { throw 'Patch checksum mismatch. Download the release ZIP again.' }
@@ -233,7 +237,7 @@ function Invoke-Operation([string]$Operation, [string]$SelectedGame, [scriptbloc
             if ($state -ne 'original') {
                 & $Log 'Preparing a verified original data.win...'
                 Copy-VerifiedOriginal $backup $temp
-                Assert-GameClosed
+                Assert-GameClosed $game
                 if ((Get-FileSha256 $current) -ne $currentHash) { throw 'The game changed during restore. Try again.' }
                 [VividStasisPatchRuntime]::Commit($temp, $current)
             }
@@ -262,7 +266,7 @@ function Invoke-Operation([string]$Operation, [string]$SelectedGame, [scriptbloc
         if ($state -eq 'current mod' -and $helperOK) { return 'This version is already installed.' }
         & $Log 'Checking for concurrent game updates...'
         if ((Get-FileSha256 $current) -ne $currentHash) { throw 'The game changed during installation. Try again.' }
-        Assert-GameClosed
+        Assert-GameClosed $game
         if (-not $helperExists) {
             & $Log 'Installing the IME window helper...'
             [void][IO.Directory]::CreateDirectory($helperRoot)
